@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pharmacy Intelligence Demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky tab bar over one workspace per service. Start here leads with the money found, then this week's decisions and the Monday brief. */
+:root{
+  --bg:#F5F7F4; --panel:#FFFFFF; --fg:#14201B; --muted:#5B6B63; --line:#DCE3DE;
+  --accent:#0B6E4F; --accent-soft:#DDF0E8; --warn:#9A6208; --warn-soft:#FBEFD5; --bad:#B3261E; --bad-soft:#FBE3E1;
+  --chart2:#8A9A91; --model:#2F5FA8; --wa-bg:#E7DFD3; --wa-in:#FFFFFF; --wa-out:#D9F5C5; --wa-fg:#14201B;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif; --body:'Instrument Sans','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1512; --panel:#151E1A; --fg:#E6EEE9; --muted:#93A59B; --line:#26332D;
+  --accent:#4CC39A; --accent-soft:#14392D; --warn:#E0A93E; --warn-soft:#3A2E12; --bad:#F28B82; --bad-soft:#3D1A18;
+  --chart2:#6F8178; --model:#8DB1EE; --wa-bg:#0F1A16; --wa-in:#1E2A25; --wa-out:#1F4A3A; --wa-fg:#E6EEE9; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0E1512; --panel:#151E1A; --fg:#E6EEE9; --muted:#93A59B; --line:#26332D;
+  --accent:#4CC39A; --accent-soft:#14392D; --warn:#E0A93E; --warn-soft:#3A2E12; --bad:#F28B82; --bad-soft:#3D1A18;
+  --chart2:#6F8178; --model:#8DB1EE; --wa-bg:#0F1A16; --wa-in:#1E2A25; --wa-out:#1F4A3A; --wa-fg:#E6EEE9; color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 40px}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{padding-top:22px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:28px;font-weight:700}
+.top p{margin:4px 0 0;color:var(--muted);max-width:62ch}
+.stamp{font-size:12px;color:var(--muted);text-align:right}
+.note{margin:16px 0 0;background:var(--warn-soft);color:var(--fg);border-radius:8px;padding:10px 14px;font-size:13.5px}
+.note b{color:var(--warn)}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);margin-top:14px;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding-block:6px}
+nav button{background:none;border:0;padding:8px 14px;border-radius:8px;white-space:nowrap;color:var(--muted);font-weight:500}
+nav button[aria-selected="true"]{background:var(--accent-soft);color:var(--accent)}
+nav button:hover{color:var(--fg)}
+section.view{display:none;padding-top:22px}
+section.view.on{display:block}
+.vh{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.vh h2{font-size:22px}
+.vh p{margin:0;color:var(--muted);font-size:14px;max-width:64ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel>h3{font-size:17px;margin-bottom:4px}
+.panel>.sub{margin:0 0 10px;color:var(--muted);font-size:13.5px;max-width:78ch}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.g2e{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mt{margin-top:16px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:14px}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right}
+td.w{white-space:normal;min-width:220px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--accent-soft);color:var(--accent)}
+.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-bad{background:var(--bad-soft);color:var(--bad)}
+.p-blue{background:color-mix(in srgb,var(--model) 16%,transparent);color:var(--model)}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.tr:last-child{border-bottom:0}
+.tr h3{font-size:16px}
+.route{font-size:13px;color:var(--accent);font-weight:600;margin-top:2px}
+.tr p{margin:4px 0 0;color:var(--muted);font-size:13.5px;max-width:72ch}
+.val{font-family:var(--display);font-weight:700;font-size:20px;text-align:right;font-variant-numeric:tabular-nums}
+.val+small{color:var(--muted);display:block;text-align:right;font-size:12.5px}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;padding:7px 14px;font-weight:600;margin-top:6px}
+.btn.done{background:var(--accent-soft);color:var(--accent)}
+.btn.ghost{background:none;color:var(--accent)}
+.bar{height:8px;background:var(--line);border-radius:4px;position:relative;min-width:120px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--accent)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{flex:none}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ctl label{font-size:12px;color:var(--muted);display:grid;gap:4px;letter-spacing:.04em;text-transform:uppercase}
+select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:260px}
+svg text{fill:var(--muted);font-family:var(--body);font-size:11px}
+.readout{font-size:13.5px;color:var(--muted);min-height:22px;margin-top:6px;font-variant-numeric:tabular-nums}
+.readout b{color:var(--fg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.card .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.card .v{font-family:var(--display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.card .s{font-size:12.5px;color:var(--muted)}
+.card.me{border-color:var(--model);box-shadow:inset 0 0 0 1px var(--model)}
+.hero{background:var(--accent);color:#fff;border-radius:14px;padding:20px 22px}
+.hero .l{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.hero .v{font-family:var(--display);font-size:46px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.hero p{margin:4px 0 14px;opacity:.9;font-size:14px;max-width:62ch}
+.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:8px 10px;border-radius:8px;color:inherit;text-decoration:none}
+.mrow:hover{background:rgba(255,255,255,.12)}
+.mrow b{font-weight:600;font-size:14.5px}
+.mrow small{display:block;opacity:.8;font-size:12px}
+.mrow .bar{background:rgba(255,255,255,.22)}
+.mrow .bar i{background:#fff}
+.mrow .amt{font-family:var(--display);font-weight:700;font-size:18px;text-align:right;font-variant-numeric:tabular-nums;min-width:110px}
+.hero .extra{margin-top:12px;border-top:1px solid rgba(255,255,255,.25);padding-top:10px;font-size:13.5px;opacity:.95}
+.phone{background:var(--wa-bg);border:1px solid var(--line);border-radius:22px;padding:14px;max-width:360px;margin-inline:auto;width:100%}
+.phone .bh{display:flex;gap:10px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.phone .av{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-family:var(--display)}
+.phone .bh b{display:block;font-size:14px;color:var(--wa-fg)} .phone .bh small{color:var(--muted)}
+.msg{background:var(--wa-in);color:var(--wa-fg);border-radius:4px 14px 14px 14px;padding:10px 12px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.msg+.msg{margin-top:8px}
+.msg.out{background:var(--wa-out);border-radius:14px 4px 14px 14px;margin-left:auto;width:max-content;max-width:80%}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:inherit;text-decoration:none}
+.act:hover{border-color:var(--accent)}
+.act .num{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-family:var(--display)}
+.act .l{font-size:13px;color:var(--muted)}
+.act .v{font-family:var(--display);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.act p{margin:2px 0 6px;font-size:14px;color:var(--fg);max-width:60ch}
+.act .go{font-size:13.5px;font-weight:600;color:var(--accent)}
+.ask{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 12px;font-size:13px}
+.chip:hover,.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.ans{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:14px;min-height:64px}
+.ans small{color:var(--muted);display:block;margin-bottom:4px}
+.ord{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.ord:last-of-type{border-bottom:0}
+.ord h3{font-size:16px}
+.ord .meta{font-size:13px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.ord .meta b{color:var(--fg);font-weight:600}
+.ord p{margin:4px 0 0;font-size:13.5px;color:var(--muted);max-width:70ch}
+.ordfoot{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;border-top:2px solid var(--line);padding-top:12px;margin-top:4px}
+.ordfoot b{font-family:var(--display);font-size:20px}
+.hlp{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.hlp:last-child{border-bottom:0}
+.hlp h3{font-size:16px}
+.hlp p{margin:0;font-size:14px;color:var(--muted)}
+.hlp p b{color:var(--fg);font-weight:600}
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;background:var(--bg);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.guide b{display:block;color:var(--fg);font-size:13px;margin-bottom:2px}
+.heat td.c{text-align:center;font-weight:600;min-width:84px}
+.story{border-left:3px solid var(--bad);background:var(--bad-soft);border-radius:0 10px 10px 0;padding:12px 16px;margin-bottom:16px}
+.story h3{font-size:17px;color:var(--fg)}
+.story p{margin:4px 0 0;font-size:14px;max-width:80ch}
+.doc{max-width:860px}
+.doc h2{font-size:22px;margin:30px 0 8px}
+.doc h2:first-child{margin-top:0}
+.doc p,.doc li{max-width:70ch}
+.doc ul{padding-left:20px;margin:8px 0}
+.doc li{margin:6px 0}
+.doc a{color:var(--accent);font-weight:600}
+.doc .meta{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.doc .steps{list-style:none;padding:0;display:grid;gap:10px}
+.doc .steps li{border-left:3px solid var(--accent);padding:2px 0 2px 14px;margin:0}
+.doc .steps b{font-family:var(--display)}
+.foot{margin-top:28px;font-size:12.5px;color:var(--muted);max-width:84ch}
+.empty{color:var(--muted);font-size:14px;margin:8px 0}
+@media (max-width:820px){.g2,.g2e{grid-template-columns:minmax(0,1fr)}.top h1{font-size:23px}.stamp{text-align:left}.hlp{grid-template-columns:minmax(0,1fr)}.mrow{grid-template-columns:minmax(0,1fr) auto}.mrow .bar{display:none}.hero .v{font-size:36px}}
+@media (prefers-reduced-motion:no-preference){.view.on{animation:in .25s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Pharmacy Intelligence</h1>
+      <p>It reads your pharmacy's records every day and tells you what to buy, where money is leaking, and what needs your decision, in cedis.</p>
+    </div>
+    <div class="stamp"><span id="stamp1"></span><br><span id="stamp2"></span><br><button id="reset" class="btn ghost" style="margin-top:6px;padding:4px 12px;font-size:13px" type="button">Reset demo</button></div>
+  </header>
+  <p class="note"><b>Sample data.</b> A made-up pharmacy with one branch, generated as three years of LAVABMS-style sales, stock, purchase and expiry exports. Every number on this page comes from that sample. In the pilot the same analysis runs on your real exports. Nothing is ordered, sent or changed without your approval.</p>
+
+  <nav role="tablist" id="tabs"></nav>
+
+  <!-- ===================== START HERE ===================== -->
+  <section class="view" id="v-overview">
+    <div class="hero">
+      <div class="l">Money found in your records</div>
+      <div class="v" id="m-total">–</div>
+      <p id="m-lead"></p>
+      <div id="m-rows"></div>
+      <div class="extra" id="m-extra"></div>
+    </div>
+    <div class="grid g2 mt">
+      <div style="display:grid;gap:16px;align-content:start">
+        <div class="vh" style="margin:6px 0 -4px"><h2>This week</h2><p id="ov-lead"></p></div>
+        <a class="act" href="#buy"><span class="num">1</span><div><div class="l">Your order list is ready</div><div class="v" id="k-ord">–</div><p id="k-ord-s"></p><span class="go">Review and approve →</span></div></a>
+        <a class="act" href="#patients"><span class="num">2</span><div><div class="l">Regular patients</div><div class="v" id="k-pat">–</div><p id="k-pat-s"></p><span class="go">See who →</span></div></a>
+        <a class="act" href="#till"><span class="num">3</span><div><div class="l">Unusual activity at the till</div><div class="v" id="k-till">–</div><p id="k-till-s"></p><span class="go">See the evidence →</span></div></a>
+        <div class="panel">
+          <h3>Ask your pharmacy <span class="pill p-warn" style="vertical-align:middle;margin-left:6px">preview</span></h3>
+          <div class="ask" id="ask"></div>
+          <div class="ans" id="ans"><small>Pick a question</small>Answers come from the same numbers as the other tabs.</div>
+        </div>
+      </div>
+      <div>
+        <p style="margin:6px 0 10px;color:var(--muted);font-size:14px;max-width:44ch"><b style="color:var(--fg)">Your Monday message.</b> Every Monday at 7:30 you get this summary. Reply YES and the order list is approved.</p>
+        <div class="phone">
+          <div class="bh"><div class="av">P</div><div><b>Pharmacy Intelligence</b><small>Monday 07:30</small></div></div>
+          <div class="msg" id="brief"></div>
+          <div class="msg out" id="brief-yes" hidden>YES</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== WHAT TO BUY ===================== -->
+  <section class="view" id="v-buy">
+    <div class="vh"><h2>What to buy, how much, and when</h2><p>A forecasting model predicts each drug's sales day by day for the next 13 weeks. The order list compares that with the stock on your shelf, how long each supplier takes to deliver and a safety buffer, and tells you what to order.</p></div>
+
+    <div class="panel">
+      <h3>How accurate is the forecast?</h3>
+      <p class="sub" id="acc-sub"></p>
+      <div class="cards" id="acc-cards"></div>
+      <p class="foot" id="acc-foot" style="margin-top:10px"></p>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="panel">
+        <h3>This week's order list</h3>
+        <p class="sub">Only the drugs that need ordering this week. Each one shows why. Approve a line and it goes to whoever places orders as a task.</p>
+        <div id="ord-list"></div>
+      </div>
+      <div class="panel" style="align-self:start">
+        <h3>Do not reorder yet</h3>
+        <p class="sub">You already hold more than you will sell soon. Skipping the usual order keeps this cash in the bank.</p>
+        <div id="hold-list"></div>
+      </div>
+    </div>
+
+    <div class="panel mt">
+      <h3>Forecast for each drug</h3>
+      <p class="sub">The last 12 months of weekly sales, the same weeks a year earlier, and the next 13 weeks. The dotted blue line is what the model predicted for September to December <b style="color:var(--fg)">before it saw those weeks</b>, so you can check it against what really sold.</p>
+      <div class="ctl"><label for="d-prod">Drug<select id="d-prod"></select></label></div>
+      <svg id="chart" width="100%" viewBox="0 0 720 290" role="img" aria-label="Weekly sales, last year, model test and forecast"></svg>
+      <div class="readout" id="readout">Move over the chart to read a week.</div>
+      <div class="legend" id="d-legend"></div>
+      <div class="cards mt" id="d-cards"></div>
+      <p class="foot" id="d-note" style="margin-top:10px"></p>
+    </div>
+  </section>
+
+  <!-- ===================== STOCK HEALTH ===================== -->
+  <section class="view" id="v-stock">
+    <div class="vh"><h2>Stock health</h2><p>Three ways stock costs you money: running out (lost sales and lost patients), buying too much (it expires), and lines that never sell (cash stuck on the shelf).</p></div>
+    <div class="panel">
+      <h3>When drugs ran out</h3>
+      <p class="sub" id="lost-sub"></p>
+      <div id="lost-list"></div>
+    </div>
+    <div class="panel mt">
+      <h3>Medicine that may expire before it sells</h3>
+      <p class="sub">Each batch is checked against the forecast, oldest expiry first. If it will not all sell in time, you see it here weeks ahead, while you can still act.</p>
+      <div id="ex-list"></div>
+      <div class="legend"><span><i style="width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block"></i>Should sell in time</span><span><i style="width:10px;height:10px;border-radius:2px;background:var(--bad);display:inline-block"></i>Would be left over</span></div>
+    </div>
+    <div class="panel mt">
+      <h3>Lines that do not sell</h3>
+      <p class="sub">Almost nothing sold in 90 days. The system never reorders these automatically.</p>
+      <div id="dead-list"></div>
+    </div>
+  </section>
+
+  <!-- ===================== PATIENTS ===================== -->
+  <section class="view" id="v-patients">
+    <div class="vh"><h2>Regular patients <span class="pill p-warn" style="vertical-align:middle;margin-left:4px;font-family:var(--body)">Phase 2 preview</span></h2><p>People on long-term medicine for blood pressure, diabetes and cholesterol come back every month. They are your most reliable income, and the easiest customers to lose.</p></div>
+    <div class="story" id="pat-story"></div>
+    <div class="cards" id="pat-cards"></div>
+    <div class="grid g2e mt">
+      <div class="panel"><h3>Due for a refill this week</h3><p class="sub">Their usual refill date falls in the next 7 days, or passed in the last few days.</p><div class="tw"><table id="due"></table></div></div>
+      <div class="panel"><h3>Stopped coming</h3><p class="sub">Used to come every month and are now well past their usual date.</p><div class="tw"><table id="lapsed"></table></div></div>
+    </div>
+    <p class="foot">Patients appear by customer number only. Sending reminders needs each patient's consent and a channel such as WhatsApp or SMS. That is Phase 2, and it follows Ghana's Data Protection Act.</p>
+  </section>
+
+  <!-- ===================== SUPPLIERS ===================== -->
+  <section class="view" id="v-suppliers">
+    <div class="vh"><h2>Supplier prices</h2><p>Every supplier invoice line is compared with what that supplier charged before and with what the others charge for the same item.</p></div>
+    <div class="grid g2">
+      <div class="panel"><h3>Price rises to review</h3><div id="s-alerts"></div></div>
+      <div class="panel"><h3>Spend by supplier, last 12 months</h3><div id="s-spend"></div><p class="foot" id="s-meta" style="margin-top:12px"></p></div>
+    </div>
+    <div class="panel mt"><h3>Where a cheaper supplier exists</h3>
+      <p class="sub" id="s-sum"></p>
+      <div class="tw"><table id="s-opps"></table></div></div>
+  </section>
+
+  <!-- ===================== TILL ===================== -->
+  <section class="view" id="v-till">
+    <div class="vh"><h2>Unusual activity at the till</h2><p>Each cashier is compared with the other cashiers over the last 12 months. If one behaves very differently, you see it here. This is a signal to look into, never proof that someone did something wrong.</p></div>
+    <div class="panel"><h3>Worth checking</h3><div id="leak-flags"></div></div>
+    <div class="panel mt">
+      <h3>Everyone, side by side</h3>
+      <p class="sub">How often each cashier does something compared with the others. <b style="color:var(--fg)">1.0× is normal. 2.0× means twice as often.</b></p>
+      <div class="guide">
+        <div><b>Cancelled sales</b>A sale rung up and then cancelled.</div>
+        <div><b>Discounts</b>Price reductions given to customers.</div>
+        <div><b>Refunds</b>Money handed back after a sale.</div>
+        <div><b>Stock gaps</b>Counted stock does not match the records.</div>
+      </div>
+      <div class="tw"><table class="heat" id="heat"></table></div>
+      <div class="legend"><span>Normal: below 1.8×</span><span><span class="pill p-warn">1.8×+</span> Worth a look</span><span><span class="pill p-bad">2.5×+</span> Check soon</span></div>
+    </div>
+  </section>
+
+  <!-- ===================== HELPERS ===================== -->
+  <section class="view" id="v-agents">
+    <div class="vh"><h2>Your helpers</h2><p>Think of them as staff who never sleep. Each does one routine job, then hands the decision to a person. They never order, message anyone or change a record without your approval.</p></div>
+    <div class="panel"><div id="a-list"></div></div>
+    <div class="panel mt"><h3>Tasks for your team</h3>
+      <p class="sub" id="a-hint"></p>
+      <div id="a-board" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"></div></div>
+  </section>
+
+
+  <p class="foot">Staff-level patterns are signals to look into, never proof of wrongdoing. Patients appear by customer number only. The forecast accuracy shown is measured on the sample data.</p>
+</div>
+
+<script>
+(function(){
+const DATA={"asof":"2026-12-07","branch":"Main","first":"2023-11-01","lines":158799,"days":1132,"products":[{"code":"AL","name":"Artemether-Lumefantrine 20/120 x24","cold":false,"chronic":false},{"code":"COUGH","name":"Cough syrup (adult) 100ml","cold":false,"chronic":false},{"code":"PARA","name":"Paracetamol 500mg x20","cold":false,"chronic":false},{"code":"AMOX","name":"Amoxicillin 500mg x21","cold":false,"chronic":false},{"code":"METF","name":"Metformin 500mg x100","cold":false,"chronic":true},{"code":"OMEP","name":"Omeprazole 20mg x28","cold":false,"chronic":false},{"code":"INSU","name":"Insulin glargine pen","cold":true,"chronic":true},{"code":"SALB","name":"Salbutamol inhaler 100mcg","cold":false,"chronic":false},{"code":"VITC","name":"Vitamin C 1000mg effervescent x20","cold":false,"chronic":false},{"code":"AMLO","name":"Amlodipine 5mg x30","cold":false,"chronic":true},{"code":"ORS","name":"ORS sachets x10","cold":false,"chronic":false},{"code":"LORA","name":"Loratadine 10mg x10","cold":false,"chronic":false},{"code":"IBU","name":"Ibuprofen 400mg x20","cold":false,"chronic":false},{"code":"CIPRO","name":"Ciprofloxacin 500mg x10","cold":false,"chronic":false},{"code":"LOSAR","name":"Losartan 50mg x28","cold":false,"chronic":true},{"code":"ATOR","name":"Atorvastatin 20mg x28","cold":false,"chronic":true},{"code":"NIFE","name":"Nifedipine 20mg x30","cold":false,"chronic":true},{"code":"GLIB","name":"Glibenclamide 5mg x28","cold":false,"chronic":true},{"code":"METRO","name":"Metronidazole 400mg x21","cold":false,"chronic":false},{"code":"MVIT","name":"Children's multivitamin syrup","cold":false,"chronic":false},{"code":"ANTAC","name":"Antacid suspension 200ml","cold":false,"chronic":false},{"code":"HERB","name":"Herbal bitters 500ml","cold":false,"chronic":false},{"code":"VITE","name":"Vitamin E 400IU x30","cold":false,"chronic":false}],"model":{"acc":86.8,"accSeasonal":85.9,"accAvg":80.3,"periods":[{"start":"2026-09-07","end":"2026-12-06","model":86.6,"seasonal":85.8,"avg":74.9},{"start":"2026-06-08","end":"2026-09-06","model":86.8,"seasonal":86.2,"avg":83.0},{"start":"2026-03-09","end":"2026-06-07","model":86.2,"seasonal":85.6,"avg":77.8},{"start":"2025-12-08","end":"2026-03-08","model":87.3,"seasonal":86.2,"avg":85.6}],"btFrom":"2026-09-07","btTo":"2026-12-06","rows":287951,"features":18,"stockoutDays":71},"demand":{"AL":{"hist":[131,131,126,130,113,112,95,117,121,106,141,120,135,139,110,121,138,124,147,140,170,158,148,181,208,204,60,156,210,214,218,220,194,247,177,206,229,206,187,175,168,192,150,157,143,157,159,142,147,146,139,136,127,125,139,150,127,126,126,150,127,130,127,139,149,150,137,137,161,172,164,160,211,185,181,204,209,257,38,198,235,249,255,247,242,308,247,247,264,249,234,219,208,195,191,177,148,162,167,140,172,154,149,149],"ly":[94,123,122,105,112,106,111,129,102,116,105,130,119,149,122,129,141,115,143,132,198,198,164,185,210,234,234,235,235,231,258,243,264,284,256,208,251,225,187,166,185,201,156,157,105,173,148,117,116,109,116,121,131,131,126,130,113,112,95,117,121,106,141,120,135,139,110,121,138,124,147,140,170,158,148,181,208,204,60,156,210,214,218,220,194,247,177,206,229,206,187,175,168,192,150,157,143,157,159,142,147,146,139,136],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[209,206,210,203,177,176,179,193,180,168,171,177,172],"fc":[132,135,150,162,141,138,143,151,151,142,138,150,162],"lo":[109,113,127,140,119,116,120,129,128,120,116,127,139],"hi":[155,158,172,185,164,161,165,174,174,165,161,172,184],"stock":447,"sellable":447,"next4":579,"last4":624,"ly4":541,"next13":1896,"acc":0.9004583596305666,"accS":0.9005677159927962,"accA":0.551994621246078},"COUGH":{"hist":[134,146,132,119,132,120,114,124,117,106,108,102,82,87,88,70,61,80,78,65,67,54,50,63,56,56,52,61,49,63,55,57,61,68,69,84,60,76,64,76,62,64,89,60,76,73,103,92,120,109,132,148,133,85,90,144,138,138,130,140,109,125,133,107,98,87,91,83,78,77,83,74,83,65,75,49,61,64,56,70,68,74,66,83,62,62,66,76,68,93,86,67,67,79,69,81,75,79,98,111,98,120,103,149],"ly":[124,130,133,88,107,122,112,133,100,98,111,115,79,93,65,67,71,54,66,77,63,48,57,66,65,61,65,49,56,72,48,56,48,67,69,54,58,67,78,76,57,69,81,78,70,67,93,111,94,94,105,116,134,146,132,119,132,120,114,124,117,106,108,102,82,87,88,70,61,80,78,65,67,54,50,63,56,56,52,61,49,63,55,57,61,68,69,84,60,76,64,76,62,64,89,60,76,73,103,92,120,109,132,148],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[81,77,81,94,88,87,88,104,121,124,127,140,151],"fc":[147,148,157,152,135,132,132,128,113,115,116,109,100],"lo":[132,133,143,138,120,118,117,113,99,100,101,94,85],"hi":[161,162,172,167,149,147,146,143,128,129,130,123,114],"stock":129,"sellable":129,"next4":604,"last4":470,"ly4":452,"next13":1682,"acc":0.8609519532666323,"accS":0.86908130888064,"accA":0.796613712374582},"PARA":{"hist":[327,340,308,342,317,303,348,328,300,301,316,353,327,325,335,348,315,305,318,329,366,301,298,380,293,341,335,342,355,341,301,329,321,406,324,318,317,367,343,343,315,320,320,339,312,316,334,337,333,339,326,355,371,388,314,384,324,324,326,384,351,340,364,401,344,340,348,345,361,347,353,319,381,330,359,340,336,335,375,313,367,374,386,370,308,398,338,344,364,360,413,334,358,371,371,337,370,373,406,375,329,344,388,404],"ly":[286,333,330,288,288,274,260,296,288,279,306,313,297,289,309,291,310,299,301,307,319,339,336,307,314,312,338,280,341,301,311,291,267,360,310,291,300,328,310,274,297,322,344,314,318,291,354,310,281,344,318,335,327,340,308,342,317,303,348,328,300,301,316,353,327,325,335,348,315,305,318,329,366,301,298,380,293,341,335,342,355,341,301,329,321,406,324,318,317,367,343,343,315,320,320,339,312,316,334,337,333,339,326,355],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[362,354,352,367,355,354,350,367,365,361,360,366,383],"fc":[391,398,380,397,372,363,369,386,390,375,381,399,388],"lo":[358,365,347,365,339,330,336,354,357,343,348,366,355],"hi":[424,430,412,430,405,396,402,419,422,408,414,431,421],"stock":489,"sellable":489,"next4":1566,"last4":1465,"ly4":1457,"next13":4989,"acc":0.9466784736241884,"accS":0.9314648955740514,"accA":0.9483718487394958},"AMOX":{"hist":[126,108,126,100,102,123,130,121,102,124,100,127,108,115,132,137,113,116,118,124,125,93,103,139,112,120,98,121,126,137,113,111,109,131,96,119,127,125,115,134,117,121,121,118,125,113,128,115,101,132,115,136,134,134,115,132,135,128,121,136,108,125,128,126,129,123,132,112,126,135,136,109,130,123,130,135,127,120,132,126,148,131,125,120,131,142,129,111,134,123,135,145,132,120,160,109,128,103,136,132,148,114,143,144],"ly":[131,104,120,90,106,108,96,88,112,100,103,131,104,105,110,111,33,123,121,112,132,111,103,114,110,102,122,113,104,120,105,123,118,112,111,111,93,113,126,108,123,116,107,113,116,111,110,114,111,102,107,108,126,108,126,100,102,123,130,121,102,124,100,127,108,115,132,137,113,116,118,124,125,93,103,139,112,120,98,121,126,137,113,111,109,131,96,119,127,125,115,134,117,121,121,118,125,113,128,115,101,132,115,136],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[131,128,129,132,129,130,126,131,129,125,128,132,138],"fc":[142,140,137,143,144,143,132,135,135,131,130,135,138],"lo":[128,126,123,129,130,129,118,121,121,116,115,121,124],"hi":[156,154,151,157,158,157,146,149,149,145,144,149,152],"stock":1210,"sellable":819,"next4":562,"last4":549,"ly4":515,"next13":1786,"acc":0.9054443235233273,"accS":0.907434234239738,"accA":0.8872520420070013},"METF":{"hist":[43,38,34,36,40,26,44,37,33,35,33,33,47,34,39,49,38,28,32,36,42,49,42,52,37,38,40,37,34,46,39,38,33,48,38,42,34,47,41,39,37,40,42,37,34,41,55,32,42,40,41,39,50,45,34,58,36,44,41,39,42,37,62,30,34,46,50,45,40,43,40,43,54,45,43,45,51,55,52,37,45,49,57,47,36,46,41,49,37,36,44,49,43,51,65,45,56,41,41,56,36,15,45,61],"ly":[32,48,28,22,29,29,33,32,34,28,36,40,30,31,22,35,33,30,31,40,22,33,30,44,39,35,35,36,27,32,29,30,36,35,38,31,29,34,27,45,36,40,34,28,31,39,33,28,30,37,36,30,43,38,34,36,40,26,44,37,33,35,33,33,47,34,39,49,38,28,32,36,42,49,42,52,37,38,40,37,34,46,39,38,33,48,38,42,34,47,41,39,37,40,42,37,34,41,55,32,42,40,41,39],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0,0],"bt":[42,41,42,45,41,41,44,47,44,42,44,44,44],"fc":[53,53,52,58,50,49,48,49,49,52,55,48,45],"lo":[43,43,42,48,40,38,38,39,38,41,45,38,35],"hi":[64,64,62,68,60,59,59,59,59,62,66,58,55],"stock":298,"sellable":298,"next4":217,"last4":157,"ly4":187,"next13":661,"acc":0.8265050578224596,"accS":0.8302547811495253,"accA":0.8226111636707664},"OMEP":{"hist":[46,63,58,69,60,48,66,62,72,45,68,63,61,67,66,55,66,57,64,74,75,54,57,55,66,68,62,61,71,62,64,56,53,65,72,55,62,56,67,67,70,61,62,56,61,60,68,64,65,69,67,64,61,74,62,71,65,75,62,68,62,55,59,77,65,54,63,68,70,89,70,61,69,70,68,52,63,57,62,74,57,76,67,75,71,60,56,67,73,78,71,62,62,62,79,59,65,66,63,75,81,63,77,86],"ly":[62,64,65,58,54,58,59,46,75,60,57,55,67,66,58,64,49,60,53,51,74,57,62,55,73,59,46,67,57,64,60,68,51,67,52,55,47,52,68,63,50,49,57,42,53,54,68,60,61,68,60,71,46,63,58,69,60,48,66,62,72,45,68,63,61,67,66,55,66,57,64,74,75,54,57,55,66,68,62,61,71,62,64,56,53,65,72,55,62,56,67,67,70,61,62,56,61,60,68,64,65,69,67,64],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[72,71,69,72,66,66,68,72,72,72,72,71,72],"fc":[73,76,77,79,71,75,75,72,71,68,67,74,73],"lo":[62,65,66,68,60,64,63,61,60,56,56,63,62],"hi":[85,88,89,91,83,86,86,84,83,79,79,86,84],"stock":1249,"sellable":867,"next4":306,"last4":307,"ly4":268,"next13":953,"acc":0.8958511319595346,"accS":0.8903207097561936,"accA":0.8747222222222222},"INSU":{"hist":[10,8,5,4,6,8,6,7,12,9,7,11,1,5,6,5,6,7,4,8,8,5,7,10,10,6,4,11,8,8,7,9,10,18,9,4,15,10,8,1,9,9,10,7,9,10,10,5,8,8,8,7,4,9,8,15,7,14,6,13,6,14,10,9,4,13,3,14,1,7,7,11,16,10,4,14,8,10,13,5,12,12,16,13,3,12,14,12,14,2,2,2,9,4,9,6,8,7,7,4,12,14,10,5],"ly":[2,6,7,1,6,13,5,6,4,8,5,8,5,4,14,3,2,5,16,6,5,7,7,10,3,6,16,10,5,3,13,3,3,4,9,6,6,8,8,7,9,5,4,11,12,7,8,8,7,7,11,4,10,8,5,4,6,8,6,7,12,9,7,11,1,5,6,5,6,7,4,8,8,5,7,10,10,6,4,11,8,8,7,9,10,18,9,4,15,10,8,1,9,9,10,7,9,10,10,5,8,8,8,7],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,6,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[7,9,10,10,8,10,11,9,8,9,9,9,8],"fc":[8,9,9,11,11,10,10,10,10,11,10,9,8],"lo":[3,3,4,6,6,5,5,5,5,6,5,4,3],"hi":[14,14,15,16,17,16,16,16,16,17,15,15,14],"stock":99,"sellable":78,"next4":37,"last4":41,"ly4":36,"next13":129,"acc":0.6498591250340388,"accS":0.6175944348941758,"accA":0.6401124648547329},"SALB":{"hist":[28,24,13,10,22,25,31,27,25,24,9,24,13,13,14,23,13,9,20,18,10,14,14,9,10,10,11,17,6,12,13,13,11,19,16,12,11,15,15,14,16,16,9,18,16,18,14,22,26,29,20,29,36,29,21,31,19,0,23,22,28,26,29,20,24,17,21,21,14,9,12,19,20,15,13,11,17,11,8,14,7,10,17,11,23,15,13,15,8,15,10,11,19,21,22,15,14,26,14,16,28,22,20,24],"ly":[28,22,37,16,23,24,20,23,18,23,17,24,8,17,9,17,7,14,10,6,19,15,14,14,13,12,12,14,6,9,8,12,11,14,11,14,12,20,10,11,16,14,17,16,13,13,19,30,16,23,23,29,28,24,13,10,22,25,31,27,25,24,9,24,13,13,14,23,13,9,20,18,10,14,14,9,10,10,11,17,6,12,13,13,11,19,16,12,11,15,15,14,16,16,9,18,16,18,14,22,26,29,20,29],"out":[0,0,2,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[13,14,14,14,14,15,14,15,20,22,22,21,24],"fc":[31,29,28,28,24,23,24,24,25,25,24,22,21],"lo":[25,23,21,22,18,17,18,18,19,19,18,16,14],"hi":[37,35,34,34,30,29,31,30,31,31,30,29,27],"stock":476,"sellable":260,"next4":115,"last4":94,"ly4":117,"next13":328,"acc":0.8098974762445892,"accS":0.782564877802973,"accA":0.611111111111111},"VITC":{"hist":[97,130,114,147,176,181,156,175,129,120,135,111,148,117,126,119,134,142,123,116,135,129,127,122,133,129,119,117,132,121,144,120,123,139,131,117,140,123,174,177,163,175,160,138,136,154,136,131,115,111,136,124,121,126,117,176,217,173,171,190,126,115,132,145,140,129,153,126,146,138,158,115,143,135,114,128,147,123,126,126,136,133,147,147,126,153,127,136,133,129,211,183,181,186,171,167,162,132,139,122,155,144,148,140],"ly":[99,144,112,162,146,163,182,153,95,121,115,116,125,123,96,110,115,123,121,105,119,118,118,105,136,109,119,114,114,136,117,120,115,132,126,115,110,138,186,161,139,164,151,132,130,118,132,102,123,135,117,111,97,130,114,147,176,181,156,175,129,120,135,111,148,117,126,119,134,142,123,116,135,129,127,122,133,129,119,117,132,121,144,120,123,139,131,117,140,123,174,177,163,175,160,138,136,154,136,131,115,111,136,124],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[182,182,180,175,144,150,154,151,141,128,127,134,137],"fc":[132,131,139,181,201,193,185,182,161,131,135,156,153],"lo":[113,112,120,162,182,174,166,163,142,112,116,137,134],"hi":[151,150,158,200,220,212,204,201,180,149,154,175,172],"stock":422,"sellable":422,"next4":583,"last4":587,"ly4":540,"next13":2081,"acc":0.9196153672119909,"accS":0.9224684356501222,"accA":0.887807881773399},"AMLO":{"hist":[51,52,41,56,48,55,46,52,51,61,54,45,46,61,70,60,63,53,50,63,65,41,53,52,79,60,48,57,64,66,56,59,63,56,57,56,65,52,51,77,69,68,79,68,59,67,77,65,74,63,56,68,76,68,65,78,64,74,57,68,76,74,61,72,62,73,68,65,72,71,72,68,66,60,64,62,72,56,64,62,50,51,60,74,73,69,69,64,73,67,56,70,75,74,68,69,8,59,69,59,68,62,62,56],"ly":[39,41,43,35,48,49,35,40,35,42,50,50,38,34,49,48,51,54,45,58,54,43,48,58,44,50,50,35,58,50,46,38,45,52,55,51,38,41,41,43,53,36,52,50,52,45,51,55,57,40,61,44,51,52,41,56,48,55,46,52,51,61,54,45,46,61,70,60,63,53,50,63,65,41,53,52,79,60,48,57,64,66,56,59,63,56,57,56,65,52,51,77,69,68,79,68,59,67,77,65,74,63,56,68],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,3,0,0,0,0,0,0],"bt":[70,75,74,77,70,71,70,75,76,72,66,66,72],"fc":[68,67,65,72,68,65,63,66,70,68,65,67,66],"lo":[57,57,55,62,57,54,52,56,60,58,55,56,55],"hi":[78,78,76,82,78,75,73,77,81,79,76,77,76],"stock":72,"sellable":72,"next4":272,"last4":248,"ly4":287,"next13":870,"acc":0.8992106401083537,"accS":0.8510790869539305,"accA":0.89719291972108},"ORS":{"hist":[63,67,79,72,79,71,61,76,62,83,56,71,71,95,84,101,111,86,93,88,93,94,94,117,114,122,144,142,123,157,149,132,153,156,143,120,117,152,110,95,101,97,105,109,89,94,87,86,88,83,71,72,81,85,85,86,69,71,87,77,70,82,70,79,79,82,85,99,99,101,90,99,114,130,125,137,126,156,140,164,172,175,166,175,169,204,172,135,165,170,112,128,124,110,127,88,102,82,114,75,90,110,98,81],"ly":[68,81,83,82,66,46,75,81,65,74,68,85,85,86,89,89,82,86,99,97,125,119,122,109,145,131,151,166,136,159,155,135,160,166,175,138,131,150,125,117,128,117,112,84,92,88,97,78,83,66,98,79,63,67,79,72,79,71,61,76,62,83,56,71,71,95,84,101,111,86,93,88,93,94,94,117,114,122,144,142,123,157,149,132,153,156,143,120,117,152,110,95,101,97,105,109,89,94,87,86,88,83,71,72],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[113,110,115,124,113,106,103,106,97,98,96,89,91],"fc":[86,90,90,93,83,83,88,83,82,84,80,83,89],"lo":[68,72,72,75,65,65,70,65,64,66,62,65,71],"hi":[104,108,108,111,101,101,107,101,100,102,98,101,107],"stock":394,"sellable":394,"next4":359,"last4":379,"ly4":337,"next13":1114,"acc":0.8809382900741982,"accS":0.8712153088033487,"accA":0.5767494356659144},"LORA":{"hist":[124,127,117,109,96,88,99,104,85,89,79,95,87,77,61,81,65,49,47,52,50,52,51,39,50,46,36,43,36,50,46,58,51,58,66,59,54,65,55,43,52,50,69,63,80,57,71,86,93,75,89,118,116,107,114,81,111,106,117,98,19,105,102,91,76,68,77,68,76,57,70,64,72,42,61,60,60,67,41,71,56,56,40,48,65,76,52,63,64,80,69,60,49,64,74,75,53,73,70,106,89,100,99,113],"ly":[88,107,113,95,90,96,94,88,91,71,75,65,59,67,57,56,46,55,62,60,46,51,53,49,52,37,39,43,53,44,54,48,48,70,59,40,41,58,53,58,65,75,61,72,53,65,83,92,82,103,91,109,124,127,117,109,96,88,99,104,85,89,79,95,87,77,61,81,65,49,47,52,50,52,51,39,50,46,36,43,36,50,46,58,51,58,66,59,54,65,55,43,52,50,69,63,80,57,71,86,93,75,89,118],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[60,59,63,73,76,76,71,79,94,95,94,104,121],"fc":[128,126,122,112,112,118,119,117,111,109,103,99,87],"lo":[113,111,108,97,97,103,105,102,97,95,89,85,73],"hi":[142,140,137,127,126,132,134,131,126,124,118,114,102],"stock":163,"sellable":163,"next4":488,"last4":401,"ly4":418,"next13":1463,"acc":0.9198048083232699,"accS":0.8998684501721574,"accA":0.7775609756097561},"IBU":{"hist":[120,111,99,108,99,90,111,124,88,98,98,113,118,85,112,117,111,124,105,113,126,108,101,104,122,87,112,118,113,117,121,104,130,130,114,104,107,103,109,98,105,108,114,118,103,107,120,110,101,125,97,123,139,122,126,111,120,118,121,90,109,113,110,121,108,123,127,123,117,114,127,127,102,114,104,113,131,125,102,121,92,116,126,112,108,131,125,122,134,136,103,132,114,112,115,117,122,150,131,101,103,109,131,117],"ly":[118,114,99,96,123,88,88,117,88,96,84,120,82,85,97,78,100,100,83,107,87,103,106,102,115,112,113,113,90,102,89,107,103,107,107,101,110,118,102,101,99,94,101,95,121,99,106,109,88,93,122,123,120,111,99,108,99,90,111,124,88,98,98,113,118,85,112,117,111,124,105,113,126,108,101,104,122,87,112,118,113,117,121,104,130,130,114,104,107,103,109,98,105,108,114,118,103,107,120,110,101,125,97,123],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[110,111,117,125,118,115,114,121,119,118,119,120,128],"fc":[128,130,125,127,120,124,118,115,116,115,118,123,121],"lo":[111,113,108,110,103,107,101,98,99,98,101,106,104],"hi":[145,147,142,144,137,141,135,131,133,132,135,140,138],"stock":489,"sellable":489,"next4":511,"last4":460,"ly4":498,"next13":1579,"acc":0.8984989671124003,"accS":0.8915765306742751,"accA":0.9017052767052767},"CIPRO":{"hist":[42,37,42,41,41,31,46,51,44,33,40,41,29,42,35,45,31,29,48,39,40,36,35,36,44,48,44,42,30,38,47,28,47,37,35,40,36,39,45,40,42,27,43,25,39,41,38,39,37,43,46,36,36,49,35,55,37,40,39,48,47,38,37,46,38,49,46,39,39,36,33,28,48,37,40,43,36,34,44,48,44,40,33,35,38,36,35,41,40,43,37,44,39,41,48,38,44,39,49,43,49,39,60,42],"ly":[30,40,38,45,38,31,34,37,41,35,40,44,33,37,39,48,44,43,39,41,39,38,29,34,33,37,29,39,43,28,35,45,35,38,42,26,41,32,42,27,29,35,47,31,32,36,51,35,38,35,56,35,42,37,42,41,41,31,46,51,44,33,40,41,29,42,35,45,31,29,48,39,40,36,35,36,44,48,44,42,30,38,47,28,47,37,35,40,36,39,45,40,42,27,43,25,39,41,38,39,37,43,46,36],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[40,38,38,39,36,38,40,41,40,40,41,42,42],"fc":[45,49,50,53,48,46,48,52,50,46,46,47,47],"lo":[38,41,43,45,40,38,40,44,42,38,38,39,39],"hi":[53,56,58,60,56,54,56,59,57,53,54,55,55],"stock":573,"sellable":427,"next4":197,"last4":190,"ly4":175,"next13":626,"acc":0.8833278169908946,"accS":0.8643478260869566,"accA":0.8891304347826087},"LOSAR":{"hist":[24,25,27,28,27,23,22,17,22,23,28,21,20,23,24,24,28,19,20,28,21,20,32,29,30,16,32,31,32,35,25,25,16,41,21,30,26,38,29,27,33,31,40,28,29,34,32,27,29,36,26,28,26,41,35,39,38,32,18,31,34,46,36,35,43,33,18,31,34,34,31,27,28,29,35,28,28,29,33,27,39,28,42,33,35,30,28,33,41,28,28,39,28,31,30,35,23,36,20,32,36,34,31,31],"ly":[16,14,10,17,17,21,18,21,20,16,18,18,26,29,18,21,21,21,10,22,22,20,17,20,17,18,21,15,23,30,26,24,18,26,27,31,24,18,21,26,22,25,25,29,22,31,21,22,23,28,23,18,24,25,27,28,27,23,22,17,22,23,28,21,20,23,24,24,28,19,20,28,21,20,32,29,30,16,32,31,32,35,25,25,16,41,21,30,26,38,29,27,33,31,40,28,29,34,32,27,29,36,26,28],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[32,34,37,38,34,33,35,34,32,33,34,33,32],"fc":[31,35,37,41,35,31,28,31,36,38,37,36,37],"lo":[21,25,28,31,26,21,18,21,27,28,27,26,27],"hi":[41,44,47,51,45,41,38,41,46,48,46,46,46],"stock":176,"sellable":176,"next4":144,"last4":132,"ly4":141,"next13":453,"acc":0.852007966700288,"accS":0.8416330963555664,"accA":0.8731527093596059},"ATOR":{"hist":[17,19,11,27,27,23,24,17,28,23,14,28,17,33,21,25,25,22,26,21,20,27,27,26,18,20,31,25,20,34,38,21,23,26,30,21,30,23,28,22,31,18,29,45,29,25,18,22,29,29,22,22,36,27,25,30,28,34,21,24,31,31,25,14,35,26,30,18,29,24,30,26,33,23,30,21,30,24,39,28,33,25,36,28,26,19,35,38,32,28,30,30,22,23,27,28,30,19,31,34,35,31,26,23],"ly":[12,21,19,15,16,14,23,24,19,17,11,29,13,18,17,15,29,15,16,21,17,18,20,25,20,18,15,23,16,28,13,20,20,17,19,17,15,16,20,14,21,19,22,18,14,15,21,17,11,16,23,18,17,19,11,27,27,23,24,17,28,23,14,28,17,33,21,25,25,22,26,21,20,27,27,26,18,20,31,25,20,34,38,21,23,26,30,21,30,23,28,22,31,18,29,45,29,25,18,22,29,29,22,22],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[31,31,30,32,38,36,30,27,30,32,31,29,31],"fc":[29,30,29,31,30,30,28,28,31,31,27,26,29],"lo":[22,22,21,24,23,23,21,20,23,23,20,19,21],"hi":[37,37,36,39,38,37,36,35,38,38,35,33,36],"stock":158,"sellable":158,"next4":119,"last4":115,"ly4":118,"next13":379,"acc":0.8039409552512375,"accS":0.7891381956682395,"accA":0.8133704735376046},"NIFE":{"hist":[30,25,27,27,28,37,32,29,24,25,25,29,31,29,27,29,32,32,22,31,31,22,31,26,29,22,25,29,37,28,28,28,28,23,32,31,40,35,28,33,32,36,34,27,22,37,28,33,33,35,30,36,25,36,26,37,30,30,32,32,41,30,36,39,34,25,35,21,32,39,35,29,31,38,28,27,27,33,35,30,34,34,31,35,33,29,33,37,40,36,30,36,39,36,23,38,24,29,32,28,35,25,26,29],"ly":[16,22,17,25,22,17,28,26,20,24,21,22,29,28,19,32,27,19,28,25,26,22,24,26,19,24,25,19,22,25,19,21,28,15,34,22,24,26,22,31,24,30,25,30,31,20,23,36,21,21,28,37,30,25,27,27,28,37,32,29,24,25,25,29,31,29,27,29,32,32,22,31,31,22,31,26,29,22,25,29,37,28,28,28,28,23,32,31,40,35,28,33,32,36,34,27,22,37,28,33,33,35,30,36],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[36,37,37,37,33,33,35,36,36,38,38,36,37],"fc":[31,30,29,32,29,30,30,31,32,31,32,33,31],"lo":[23,23,22,25,22,22,23,24,25,24,25,26,23],"hi":[38,37,37,40,37,37,37,39,40,38,39,41,38],"stock":165,"sellable":165,"next4":122,"last4":115,"ly4":124,"next13":402,"acc":0.7956768063867496,"accS":0.8095198615160348,"accA":0.808125},"GLIB":{"hist":[19,20,16,16,19,28,26,21,27,17,22,29,12,23,20,26,24,18,23,28,25,14,21,25,21,17,14,23,35,17,17,26,20,25,21,17,33,19,22,20,24,27,31,19,25,31,24,21,18,29,25,16,25,28,29,37,22,23,27,24,22,18,27,29,28,23,25,29,29,21,24,24,27,23,30,28,22,25,28,25,25,22,28,25,23,17,28,23,31,24,32,22,35,20,24,31,25,20,20,21,28,19,38,20],"ly":[15,20,22,16,15,12,22,13,13,18,16,16,24,22,16,22,19,18,15,20,13,26,15,20,14,21,16,20,13,23,20,23,14,28,10,20,11,20,15,15,22,17,16,14,23,28,15,14,24,21,16,21,19,20,16,16,19,28,26,21,27,17,22,29,12,23,20,26,24,18,23,28,25,14,21,25,21,17,14,23,35,17,17,26,20,25,21,17,33,19,22,20,24,27,31,19,25,31,24,21,18,29,25,16],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[25,27,29,30,28,28,29,29,26,27,28,28,26],"fc":[25,27,30,31,27,26,26,27,25,24,26,28,28],"lo":[19,20,23,25,20,19,20,20,18,17,19,21,21],"hi":[32,34,37,38,34,33,33,33,32,31,32,35,35],"stock":36,"sellable":36,"next4":114,"last4":105,"ly4":119,"next13":351,"acc":0.7433872716941674,"accS":0.7422099417075152,"accA":0.7569659442724459},"METRO":{"hist":[49,55,58,45,44,38,54,52,65,45,50,62,53,48,61,62,74,68,71,75,86,82,70,82,77,104,99,96,98,117,88,107,110,93,101,117,97,125,86,80,76,71,76,78,70,72,74,54,64,61,76,60,65,74,72,60,74,76,49,63,78,49,70,58,59,69,50,70,63,87,72,67,93,95,90,79,96,125,126,127,98,123,138,155,120,128,129,96,102,137,115,97,99,91,87,64,87,74,84,63,66,87,73,78],"ly":[52,56,59,51,64,53,48,59,54,48,41,53,51,58,50,56,56,63,56,60,88,74,97,81,93,94,102,122,121,119,121,114,114,106,126,100,113,96,97,84,76,94,69,67,71,54,81,66,67,58,51,63,49,55,58,45,44,38,54,52,65,45,50,62,53,48,61,62,74,68,71,75,86,82,70,82,77,104,99,96,98,117,88,107,110,93,101,117,97,125,86,80,76,71,76,78,70,72,74,54,64,61,76,60],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[92,85,85,93,83,83,83,84,72,73,75,76,77],"fc":[74,82,76,72,76,81,70,70,74,70,69,71,70],"lo":[58,66,60,56,60,65,54,54,58,54,53,55,54],"hi":[90,98,92,88,92,97,86,86,90,86,85,87,86],"stock":289,"sellable":289,"next4":304,"last4":304,"ly4":271,"next13":955,"acc":0.9087183502758618,"accS":0.9137306856775693,"accA":0.6071428571428572},"MVIT":{"hist":[39,47,38,62,70,73,71,74,58,42,37,44,34,34,45,51,60,55,47,65,41,47,43,39,62,45,49,46,46,43,42,43,33,57,49,39,53,55,61,78,58,73,48,59,51,43,61,52,41,57,67,49,54,44,39,67,70,78,61,66,43,38,48,54,52,39,43,49,49,43,49,41,47,50,46,47,60,49,47,57,51,68,61,48,41,56,53,59,52,44,71,61,65,62,60,67,53,35,64,56,51,64,51,64],"ly":[39,45,45,66,68,73,64,53,49,43,34,51,30,37,45,45,36,37,46,49,45,35,28,46,56,42,30,44,42,50,43,40,31,29,46,47,34,51,63,68,63,61,52,42,50,44,43,46,46,46,41,41,39,47,38,62,70,73,71,74,58,42,37,44,34,34,45,51,60,55,47,65,41,47,43,39,62,45,49,46,46,43,42,43,33,57,49,39,53,55,61,78,58,73,48,59,51,43,61,52,41,57,67,49],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[72,72,68,65,56,55,55,63,58,53,59,63,57],"fc":[55,53,49,64,72,70,66,62,52,46,51,53,53],"lo":[43,41,37,53,60,58,54,51,40,35,40,41,42],"hi":[66,64,60,76,83,81,77,74,63,58,63,64,65],"stock":62,"sellable":62,"next4":220,"last4":230,"ly4":204,"next13":745,"acc":0.8794002891095141,"accS":0.8466689826963019,"accA":0.8784860557768924},"ANTAC":{"hist":[50,79,75,67,40,54,50,50,57,44,53,49,65,62,53,46,47,49,55,43,66,49,42,48,67,48,47,47,43,63,59,44,67,68,54,62,51,50,57,55,59,61,49,57,56,53,61,65,53,60,54,59,68,66,65,99,75,47,72,60,53,60,63,56,56,52,67,62,60,68,67,60,70,68,61,65,60,54,73,54,60,72,49,60,63,77,52,45,61,65,54,53,68,62,61,60,63,50,65,58,54,54,63,66],"ly":[42,89,66,61,46,39,55,42,52,46,43,65,39,47,62,52,55,50,54,52,69,37,54,58,50,58,55,56,54,47,57,43,47,57,54,53,43,59,44,62,42,57,63,31,40,54,62,78,50,53,54,58,50,79,75,67,40,54,50,50,57,44,53,49,65,62,53,46,47,49,55,43,66,49,42,48,67,48,47,47,43,63,59,44,67,68,54,62,51,50,57,55,59,61,49,57,56,53,61,65,53,60,54,59],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[59,61,62,60,58,60,60,63,64,63,61,62,65],"fc":[64,69,78,89,73,63,63,64,60,60,62,60,58],"lo":[52,56,65,76,61,51,50,51,47,48,49,48,45],"hi":[77,81,90,101,86,76,75,76,72,73,74,73,70],"stock":97,"sellable":97,"next4":300,"last4":237,"ly4":298,"next13":861,"acc":0.9300083403981723,"accS":0.9222289963662356,"accA":0.9050836550836551},"HERB":{"hist":[0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1,1,0,1,0,0,0,0,1,1,0,0,1,0,0,0,0,2,1,0,1,1,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,1,1,0,2,1,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0],"ly":[0,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,1,1,1,0,0,0,1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1,1,0,1,0,0,0,0,1,1,0,0,1,0,0,0,0,2,1,0,1,1,0,1,0,0,0,0,0,0,1],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[1,0,1,1,0,0,0,0,0,0,0,0,0],"fc":[0,0,0,0,0,0,0,0,0,0,0,0,0],"lo":[0,0,0,0,0,0,0,0,0,0,0,0,0],"hi":[1,1,1,1,1,1,1,1,1,1,1,1,1],"stock":96,"sellable":4,"next4":0,"last4":0,"ly4":0,"next13":1,"acc":null,"accS":null,"accA":null},"VITE":{"hist":[1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,2,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,2,0,0,0,0,0,0,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,2,0,0],"ly":[0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,2,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],"out":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"bt":[0,1,1,0,0,0,0,0,0,1,1,0,0],"fc":[0,0,0,0,0,0,0,0,0,0,1,1,0],"lo":[0,0,0,0,0,0,0,0,0,0,0,0,0],"hi":[1,1,1,1,1,1,1,1,1,1,1,1,1],"stock":70,"sellable":12,"next4":1,"last4":2,"ly4":0,"next13":3,"acc":null,"accS":null,"accA":null}},"orders":[{"id":1,"code":"GLIB","d":"Glibenclamide 5mg x28","qty":120,"supplier":"Gold Coast Distributors","lead":5,"price":6.77,"val":813,"by":"2026-12-09","urgent":false,"runout":"2026-12-16","cover":8.9,"safety":13,"why":"9 days of stock left.","note":"","rate":4.1,"ch":8},{"id":2,"code":"COUGH","d":"Cough syrup (adult) 100ml","qty":564,"supplier":"Volta Wholesale","lead":3,"price":12.53,"val":7064,"by":"2026-12-10","urgent":false,"runout":"2026-12-12","cover":6.0,"safety":21,"why":"6 days of stock left; demand rising 28% over the next 4 weeks.","note":"Gold Coast Distributors is 7% cheaper but takes 5 days to deliver, too slow while stock is this low.","rate":21.6,"ch":28},{"id":3,"code":"PARA","d":"Paracetamol 500mg x20","qty":1400,"supplier":"Gold Coast Distributors","lead":5,"price":3.36,"val":4698,"by":"2026-12-10","urgent":false,"runout":"2026-12-15","cover":8.7,"safety":53,"why":"9 days of stock left.","note":"","rate":55.9,"ch":7},{"id":4,"code":"MVIT","d":"Children's multivitamin syrup","qty":216,"supplier":"Volta Wholesale","lead":3,"price":15.41,"val":3329,"by":"2026-12-10","urgent":false,"runout":"2026-12-14","cover":7.9,"safety":16,"why":"8 days of stock left.","note":"","rate":7.9,"ch":-4},{"id":5,"code":"AMLO","d":"Amlodipine 5mg x30","qty":260,"supplier":"Volta Wholesale","lead":3,"price":8.3,"val":2158,"by":"2026-12-10","urgent":false,"runout":"2026-12-14","cover":7.4,"safety":21,"why":"7 days of stock left.","note":"Gold Coast Distributors is 6% cheaper but takes 5 days to deliver, too slow while stock is this low.","rate":9.7,"ch":10},{"id":6,"code":"LORA","d":"Loratadine 10mg x10","qty":440,"supplier":"Gold Coast Distributors","lead":5,"price":4.69,"val":2064,"by":"2026-12-10","urgent":false,"runout":"2026-12-15","cover":9.4,"safety":20,"why":"9 days of stock left; demand rising 22% over the next 4 weeks.","note":"","rate":17.4,"ch":22},{"id":7,"code":"ANTAC","d":"Antacid suspension 200ml","qty":252,"supplier":"Kintampo Pharma Supplies","lead":2,"price":9.95,"val":2507,"by":"2026-12-14","urgent":false,"runout":"2026-12-17","cover":9.1,"safety":16,"why":"9 days of stock left; demand rising 26% over the next 4 weeks.","note":"","rate":10.7,"ch":26}],"holds":[{"code":"AMOX","d":"Amoxicillin 500mg x21","why":"60 days of stock on the shelf; only about 41 days' worth will sell before it expires","cover":41,"shelf":60,"freed":6596,"until":"2027-01-08"},{"code":"OMEP","d":"Omeprazole 20mg x28","why":"114 days of stock on the shelf; only about 79 days' worth will sell before it expires","cover":79,"shelf":114,"freed":5305,"until":"2027-02-19"},{"code":"INSU","d":"Insulin glargine pen","why":"75 days of stock on the shelf; only about 59 days' worth will sell before it expires","cover":59,"shelf":75,"freed":10998,"until":"2027-01-16"},{"code":"SALB","d":"Salbutamol inhaler 100mcg","why":"116 days of stock on the shelf; only about 63 days' worth will sell before it expires","cover":63,"shelf":116,"freed":3686,"until":"2027-02-04"},{"code":"CIPRO","d":"Ciprofloxacin 500mg x10","why":"81 days of stock on the shelf; only about 61 days' worth will sell before it expires","cover":61,"shelf":81,"freed":2330,"until":"2027-01-28"},{"code":"HERB","d":"Herbal bitters 500ml","why":"Almost nothing sold in 90 days","cover":null,"freed":116},{"code":"VITE","d":"Vitamin E 400IU x30","why":"Almost nothing sold in 90 days","cover":null,"freed":156}],"lost":[{"code":"AL","d":"Artemether-Lumefantrine 20/120 x24","start":"2026-06-09","end":"2026-06-16","days":8,"units":267,"sales":9344,"profit":1860},{"code":"INSU","d":"Insulin glargine pen","start":"2026-09-01","end":"2026-09-12","days":12,"units":15,"sales":3480,"profit":330},{"code":"COUGH","d":"Cough syrup (adult) 100ml","start":"2025-12-19","end":"2025-12-24","days":6,"units":119,"sales":1984,"profit":552},{"code":"SALB","d":"Salbutamol inhaler 100mcg","start":"2026-01-12","end":"2026-01-18","days":7,"units":25,"sales":1194,"profit":249},{"code":"METF","d":"Metformin 500mg x100","start":"2026-11-17","end":"2026-11-21","days":5,"units":34,"sales":1125,"profit":313},{"code":"AMLO","d":"Amlodipine 5mg x30","start":"2026-10-13","end":"2026-10-21","days":9,"units":91,"sales":1118,"profit":388},{"code":"LORA","d":"Loratadine 10mg x10","start":"2026-02-02","end":"2026-02-07","days":6,"units":87,"sales":688,"profit":251}],"stockouts":7,"batches":[{"code":"SALB","d":"Salbutamol inhaler 100mcg","no":"B-36013","q":441,"exp":"2027-02-05","days":60,"c":38.0,"day":4.11,"sold":225,"risk":216,"riskVal":8208,"share":0.4897959183673469},{"code":"OMEP","d":"Omeprazole 20mg x28","no":"B-36009","q":1168,"exp":"2027-02-20","days":75,"c":14.0,"day":10.93,"sold":786,"risk":382,"riskVal":5348,"share":0.3270547945205479},{"code":"INSU","d":"Insulin glargine pen","no":"B-36011","q":88,"exp":"2027-01-24","days":48,"c":210.0,"day":1.32,"sold":67,"risk":21,"riskVal":4410,"share":0.23863636363636365},{"code":"AMOX","d":"Amoxicillin 500mg x21","no":"B-36005","q":1056,"exp":"2027-01-09","days":33,"c":9.5,"day":20.08,"sold":665,"risk":391,"riskVal":3714,"share":0.3702651515151515},{"code":"CIPRO","d":"Ciprofloxacin 500mg x10","no":"B-36023","q":521,"exp":"2027-01-30","days":54,"c":11.0,"day":7.04,"sold":375,"risk":146,"riskVal":1606,"share":0.2802303262955854}],"safeBatches":30,"dead":[{"code":"HERB","d":"Herbal bitters 500ml","q":96,"val":2112,"sold90":2,"lastSale":"2026-10-01"},{"code":"VITE","d":"Vitamin E 400IU x30","q":70,"val":2100,"sold90":2,"lastSale":"2026-11-21"}],"users":[{"u":"A-01","sh":"Day","lines":19181,"v":0.5,"di":0.6,"r":0.8,"g":0.5,"est":0.0,"txt":""},{"u":"A-02","sh":"Day","lines":14593,"v":0.4,"di":0.6,"r":1.0,"g":0.4,"est":0.0,"txt":""},{"u":"B-01","sh":"Evening","lines":12153,"v":0.5,"di":2.8,"r":0.8,"g":0.4,"est":11500.0,"txt":"Compared with the other cashiers: discounts 2.8x. Check the manager approvals, till footage and stock counts first. This is a pattern, not proof."},{"u":"B-03","sh":"Evening","lines":5608,"v":1.0,"di":0.6,"r":0.9,"g":1.0,"est":0.0,"txt":""},{"u":"N-01","sh":"Night","lines":4429,"v":8.6,"di":1.2,"r":2.3,"g":10.8,"est":4600.0,"txt":"Compared with the other cashiers: cancelled sales 8.6x, stock gaps 10.8x. 149 of 149 cancelled sales are after 20:00. Check the manager approvals, till footage and stock counts first. This is a pattern, not proof."}],"suppliers":{"spend":[{"n":"Accra MedLink","v":436088,"lead":1},{"n":"Kintampo Pharma Supplies","v":395423,"lead":2},{"n":"Volta Wholesale","v":279228,"lead":3},{"n":"Gold Coast Distributors","v":145885,"lead":5}],"opps":[{"d":"Artemether-Lumefantrine 20/120 x24","cheapest":"Volta Wholesale","lead":3,"cheapestPrice":28.49,"avgPaid":29.14,"gapPct":2.3,"saving":7890.0},{"d":"Paracetamol 500mg x20","cheapest":"Kintampo Pharma Supplies","lead":2,"cheapestPrice":3.49,"avgPaid":3.69,"gapPct":5.6,"saving":4690.0},{"d":"Insulin glargine pen","cheapest":"Volta Wholesale","lead":3,"cheapestPrice":213.57,"avgPaid":220.47,"gapPct":3.2,"saving":4360.0},{"d":"Cough syrup (adult) 100ml","cheapest":"Kintampo Pharma Supplies","lead":2,"cheapestPrice":11.77,"avgPaid":12.43,"gapPct":5.7,"saving":3870.0},{"d":"Children's multivitamin syrup","cheapest":"Kintampo Pharma Supplies","lead":2,"cheapestPrice":14.4,"avgPaid":15.11,"gapPct":4.9,"saving":2300.0},{"d":"Metformin 500mg x100","cheapest":"Kintampo Pharma Supplies","lead":2,"cheapestPrice":23.72,"avgPaid":24.28,"gapPct":2.4,"saving":2270.0},{"d":"Atorvastatin 20mg x28","cheapest":"Kintampo Pharma Supplies","lead":2,"cheapestPrice":19.97,"avgPaid":21.03,"gapPct":5.4,"saving":2190.0},{"d":"Omeprazole 20mg x28","cheapest":"Volta Wholesale","lead":3,"cheapestPrice":14.13,"avgPaid":14.53,"gapPct":2.8,"saving":1930.0}],"alerts":[{"code":"AL","d":"Artemether-Lumefantrine 20/120 x24","supplier":"Accra MedLink","was":30.63,"now":34.68,"upPct":13.2,"perYear":14360.0},{"code":"INSU","d":"Insulin glargine pen","supplier":"Kintampo Pharma Supplies","was":218.25,"now":237.32,"upPct":8.7,"perYear":3720.0},{"code":"AMLO","d":"Amlodipine 5mg x30","supplier":"Kintampo Pharma Supplies","was":7.74,"now":8.68,"upPct":12.1,"perYear":1500.0}],"saving":40390.0,"alertCost":19580.0,"invoices":1610},"patients":{"active":229,"monthValue":9922,"due":[{"id":"C-1069","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-02","next":"2026-12-04","cycle":32,"visits":30,"month":11},{"id":"C-1069","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-02","next":"2026-12-04","cycle":32,"visits":30,"month":24},{"id":"C-1204","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-11-02","next":"2026-12-04","cycle":32,"visits":24,"month":10},{"id":"C-1131","code":"INSU","d":"Insulin glargine pen","last":"2026-11-06","next":"2026-12-04","cycle":28,"visits":11,"month":488},{"id":"C-1267","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-11-05","next":"2026-12-05","cycle":30,"visits":31,"month":10},{"id":"C-1298","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-11-05","next":"2026-12-05","cycle":30,"visits":28,"month":13},{"id":"C-1298","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-05","next":"2026-12-05","cycle":30,"visits":27,"month":25},{"id":"C-1345","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-11-07","next":"2026-12-05","cycle":28,"visits":5,"month":14},{"id":"C-1342","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-11-07","next":"2026-12-06","cycle":29,"visits":33,"month":11},{"id":"C-1342","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-07","next":"2026-12-06","cycle":29,"visits":34,"month":13},{"id":"C-1293","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-07","next":"2026-12-06","cycle":29,"visits":22,"month":13},{"id":"C-1186","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-11-06","next":"2026-12-06","cycle":30,"visits":21,"month":13},{"id":"C-1389","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-06","next":"2026-12-06","cycle":30,"visits":15,"month":25},{"id":"C-1219","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-11-05","next":"2026-12-06","cycle":31,"visits":15,"month":27},{"id":"C-1219","code":"METF","d":"Metformin 500mg x100","last":"2026-11-05","next":"2026-12-06","cycle":31,"visits":14,"month":32},{"id":"C-1422","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-11-07","next":"2026-12-06","cycle":29,"visits":12,"month":29},{"id":"C-1439","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-11-09","next":"2026-12-06","cycle":27,"visits":8,"month":15},{"id":"C-1222","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-10","next":"2026-12-06","cycle":26,"visits":6,"month":14},{"id":"C-1222","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-11-10","next":"2026-12-06","cycle":26,"visits":6,"month":15},{"id":"C-1087","code":"METF","d":"Metformin 500mg x100","last":"2026-11-08","next":"2026-12-07","cycle":30,"visits":11,"month":34},{"id":"C-1395","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-11-06","next":"2026-12-07","cycle":32,"visits":7,"month":10},{"id":"C-1395","code":"METF","d":"Metformin 500mg x100","last":"2026-11-06","next":"2026-12-07","cycle":32,"visits":7,"month":32},{"id":"C-1169","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-06","next":"2026-12-07","cycle":31,"visits":5,"month":25},{"id":"C-1040","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-11-07","next":"2026-12-08","cycle":31,"visits":36,"month":27},{"id":"C-1040","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-11-07","next":"2026-12-08","cycle":31,"visits":36,"month":13},{"id":"C-1035","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-11-09","next":"2026-12-08","cycle":29,"visits":37,"month":11},{"id":"C-1136","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-09","next":"2026-12-08","cycle":29,"visits":33,"month":13},{"id":"C-1326","code":"INSU","d":"Insulin glargine pen","last":"2026-11-09","next":"2026-12-08","cycle":29,"visits":25,"month":480},{"id":"C-1156","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-07","next":"2026-12-08","cycle":31,"visits":17,"month":12},{"id":"C-1307","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-11-09","next":"2026-12-08","cycle":29,"visits":5,"month":29},{"id":"C-1010","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":34,"month":12},{"id":"C-1134","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":31,"month":25},{"id":"C-1009","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":27,"month":25},{"id":"C-1235","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":28,"month":12},{"id":"C-1294","code":"METF","d":"Metformin 500mg x100","last":"2026-11-08","next":"2026-12-09","cycle":32,"visits":19,"month":32},{"id":"C-1114","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":19,"month":25},{"id":"C-1082","code":"METF","d":"Metformin 500mg x100","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":13,"month":33},{"id":"C-1165","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-09","next":"2026-12-09","cycle":30,"visits":11,"month":25},{"id":"C-1314","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-11-08","next":"2026-12-09","cycle":31,"visits":11,"month":25},{"id":"C-1314","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-11-08","next":"2026-12-09","cycle":31,"visits":11,"month":12}],"dueN":95,"dueValue":3304,"lapsed":[{"id":"C-1233","code":"INSU","d":"Insulin glargine pen","last":"2026-08-07","next":"2026-09-03","cycle":27,"visits":21,"month":516,"profitYear":587,"after":"2026-09-01"},{"id":"C-1384","code":"INSU","d":"Insulin glargine pen","last":"2026-08-13","next":"2026-09-10","cycle":28,"visits":8,"month":497,"profitYear":566,"after":"2026-09-01"},{"id":"C-1173","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-07","next":"2026-10-18","cycle":41,"visits":3,"month":9,"profitYear":37,"after":"2026-10-13"},{"id":"C-1214","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-10","next":"2026-10-10","cycle":30,"visits":28,"month":12,"profitYear":51,"after":"2026-10-13"},{"id":"C-1383","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-11","next":"2026-10-12","cycle":31,"visits":30,"month":12,"profitYear":49,"after":"2026-10-13"},{"id":"C-1152","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-12","next":"2026-10-12","cycle":30,"visits":20,"month":12,"profitYear":51,"after":"2026-10-13"},{"id":"C-1170","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-13","next":"2026-10-13","cycle":30,"visits":17,"month":12,"profitYear":51,"after":"2026-10-13"},{"id":"C-1132","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-14","next":"2026-10-15","cycle":32,"visits":7,"month":12,"profitYear":49,"after":"2026-10-13"},{"id":"C-1167","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-16","next":"2026-10-17","cycle":31,"visits":9,"month":12,"profitYear":49,"after":"2026-10-13"},{"id":"C-1164","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-17","next":"2026-10-18","cycle":31,"visits":22,"month":12,"profitYear":49,"after":"2026-10-13"},{"id":"C-1007","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-17","next":"2026-10-14","cycle":28,"visits":15,"month":13,"profitYear":56,"after":"2026-10-13"},{"id":"C-1032","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-17","next":"2026-10-17","cycle":30,"visits":6,"month":12,"profitYear":51,"after":"2026-10-13"},{"id":"C-1247","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-18","next":"2026-10-20","cycle":32,"visits":31,"month":11,"profitYear":48,"after":"2026-10-13"},{"id":"C-1163","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-18","next":"2026-10-20","cycle":32,"visits":12,"month":11,"profitYear":48,"after":"2026-10-13"},{"id":"C-1258","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-18","next":"2026-10-19","cycle":31,"visits":3,"month":12,"profitYear":49,"after":"2026-10-13"},{"id":"C-1192","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-19","next":"2026-10-19","cycle":30,"visits":23,"month":12,"profitYear":51,"after":"2026-10-13"},{"id":"C-1119","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-20","next":"2026-10-22","cycle":32,"visits":13,"month":11,"profitYear":47,"after":"2026-10-13"},{"id":"C-1079","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-23","next":"2026-10-24","cycle":31,"visits":16,"month":12,"profitYear":49,"after":"2026-10-13"},{"id":"C-1240","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-25","next":"2026-10-23","cycle":28,"visits":25,"month":13,"profitYear":54,"after":"2026-10-13"},{"id":"C-1172","code":"METF","d":"Metformin 500mg x100","last":"2026-10-16","next":"2026-11-17","cycle":32,"visits":11,"month":31,"profitYear":104,"after":"2026-11-17"},{"id":"C-1045","code":"METF","d":"Metformin 500mg x100","last":"2026-10-18","next":"2026-11-18","cycle":31,"visits":20,"month":32,"profitYear":107,"after":"2026-11-17"},{"id":"C-1185","code":"METF","d":"Metformin 500mg x100","last":"2026-10-20","next":"2026-11-19","cycle":30,"visits":5,"month":33,"profitYear":111,"after":"2026-11-17"},{"id":"C-1333","code":"METF","d":"Metformin 500mg x100","last":"2026-10-21","next":"2026-11-22","cycle":32,"visits":31,"month":31,"profitYear":102,"after":"2026-11-17"},{"id":"C-1296","code":"METF","d":"Metformin 500mg x100","last":"2026-10-22","next":"2026-11-23","cycle":32,"visits":9,"month":31,"profitYear":104,"after":"2026-11-17"},{"id":"C-1143","code":"METF","d":"Metformin 500mg x100","last":"2026-10-23","next":"2026-11-22","cycle":30,"visits":8,"month":33,"profitYear":111,"after":"2026-11-17"},{"id":"C-1101","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-07-19","next":"2026-08-20","cycle":32,"visits":8,"month":24,"profitYear":83},{"id":"C-1101","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-07-19","next":"2026-08-20","cycle":32,"visits":8,"month":12,"profitYear":46},{"id":"C-1200","code":"METF","d":"Metformin 500mg x100","last":"2026-07-28","next":"2026-08-27","cycle":30,"visits":27,"month":33,"profitYear":111},{"id":"C-1026","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-08-09","next":"2026-09-07","cycle":29,"visits":23,"month":26,"profitYear":91},{"id":"C-1408","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-08-10","next":"2026-09-10","cycle":31,"visits":3,"month":13,"profitYear":48},{"id":"C-1275","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-08-12","next":"2026-09-12","cycle":32,"visits":11,"month":24,"profitYear":84},{"id":"C-1168","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-08-14","next":"2026-09-16","cycle":34,"visits":5,"month":12,"profitYear":44},{"id":"C-1168","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-08-14","next":"2026-09-16","cycle":34,"visits":5,"month":25,"profitYear":86},{"id":"C-1195","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-08-15","next":"2026-09-12","cycle":28,"visits":3,"month":27,"profitYear":95},{"id":"C-1195","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-08-15","next":"2026-09-12","cycle":28,"visits":3,"month":14,"profitYear":53},{"id":"C-1133","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-08-18","next":"2026-09-17","cycle":30,"visits":10,"month":25,"profitYear":88},{"id":"C-1382","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-08-19","next":"2026-09-17","cycle":29,"visits":18,"month":13,"profitYear":53},{"id":"C-1460","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-08-26","next":"2026-09-26","cycle":31,"visits":8,"month":12,"profitYear":49},{"id":"C-1277","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-09-04","next":"2026-10-06","cycle":32,"visits":16,"month":10,"profitYear":39},{"id":"C-1452","code":"METF","d":"Metformin 500mg x100","last":"2026-09-05","next":"2026-10-04","cycle":29,"visits":20,"month":34,"profitYear":115},{"id":"C-1452","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-09-05","next":"2026-10-04","cycle":29,"visits":19,"month":29,"profitYear":99},{"id":"C-1455","code":"METF","d":"Metformin 500mg x100","last":"2026-09-07","next":"2026-10-09","cycle":32,"visits":6,"month":31,"profitYear":104},{"id":"C-1173","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-09-07","next":"2026-10-05","cycle":28,"visits":4,"month":11,"profitYear":45},{"id":"C-1141","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-09-09","next":"2026-10-08","cycle":29,"visits":35,"month":13,"profitYear":53},{"id":"C-1214","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-09-10","next":"2026-10-10","cycle":30,"visits":28,"month":13,"profitYear":50},{"id":"C-1152","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-09-12","next":"2026-10-12","cycle":30,"visits":20,"month":11,"profitYear":42},{"id":"C-1170","code":"METF","d":"Metformin 500mg x100","last":"2026-09-13","next":"2026-10-13","cycle":30,"visits":16,"month":33,"profitYear":111},{"id":"C-1332","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-09-15","next":"2026-10-16","cycle":31,"visits":12,"month":27,"profitYear":93},{"id":"C-1167","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-09-16","next":"2026-10-17","cycle":31,"visits":9,"month":13,"profitYear":48},{"id":"C-1032","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-09-17","next":"2026-10-17","cycle":30,"visits":6,"month":11,"profitYear":42},{"id":"C-1247","code":"LOSAR","d":"Losartan 50mg x28","last":"2026-09-18","next":"2026-10-20","cycle":32,"visits":30,"month":24,"profitYear":83},{"id":"C-1163","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-09-18","next":"2026-10-20","cycle":32,"visits":11,"month":12,"profitYear":46},{"id":"C-1119","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-09-20","next":"2026-10-22","cycle":32,"visits":13,"month":12,"profitYear":46},{"id":"C-1240","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-09-25","next":"2026-10-23","cycle":28,"visits":25,"month":14,"profitYear":52},{"id":"C-1239","code":"METF","d":"Metformin 500mg x100","last":"2026-09-30","next":"2026-10-31","cycle":31,"visits":8,"month":32,"profitYear":107},{"id":"C-1338","code":"ATOR","d":"Atorvastatin 20mg x28","last":"2026-10-02","next":"2026-10-31","cycle":29,"visits":24,"month":29,"profitYear":99},{"id":"C-1338","code":"NIFE","d":"Nifedipine 20mg x30","last":"2026-10-02","next":"2026-10-31","cycle":29,"visits":24,"month":14,"profitYear":51},{"id":"C-1060","code":"AMLO","d":"Amlodipine 5mg x30","last":"2026-10-02","next":"2026-11-02","cycle":31,"visits":15,"month":12,"profitYear":49},{"id":"C-1207","code":"GLIB","d":"Glibenclamide 5mg x28","last":"2026-10-04","next":"2026-11-01","cycle":28,"visits":14,"month":11,"profitYear":45},{"id":"C-1276","code":"METF","d":"Metformin 500mg x100","last":"2026-10-11","next":"2026-11-10","cycle":30,"visits":7,"month":33,"profitYear":109}],"lapsedN":51,"lapsedYear":5684,"lapsedSales":27096,"afterOut":[{"code":"AMLO","d":"Amlodipine 5mg x30","start":"2026-10-13","n":17,"year":839,"sales":2400},{"code":"METF","d":"Metformin 500mg x100","start":"2026-11-17","n":6,"year":639,"sales":2292},{"code":"INSU","d":"Insulin glargine pen","start":"2026-09-01","n":2,"year":1153,"sales":12156}]},"money":[{"k":"stockouts","l":"Sales lost when drugs ran out","v":3943,"period":"profit, last 12 months","tab":"stock"},{"k":"patients","l":"Regular patients who stopped coming","v":5684,"period":"profit a year if they return","tab":"patients"},{"k":"expiry","l":"Stock that will expire unsold","v":23286,"period":"at cost, on the shelf now","tab":"stock"},{"k":"suppliers","l":"Paid above the cheapest supplier","v":40390.0,"period":"last 12 months, upper limit","tab":"suppliers"},{"k":"till","l":"Unusual till activity","v":16100.0,"period":"estimate, last 12 months","tab":"till"}],"kpi":{"sales12":1417523,"salesPrev":1284282,"margin":27.3,"stockValue":120700,"deadValue":4212,"freed":29187}};
+const $=id=>document.getElementById(id);
+const cedi=n=>'GH₵ '+Math.round(n).toLocaleString('en-US');
+const num=n=>Math.round(n).toLocaleString('en-US');
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const D=s=>new Date(s+'T00:00:00');
+const fmt=(s,o)=>D(s).toLocaleDateString('en-GB',o||{day:'numeric',month:'short'});
+const fmtY=s=>fmt(s,{day:'numeric',month:'short',year:'numeric'});
+const ASOF=D(DATA.asof);
+const daysFrom=s=>Math.round((D(s)-ASOF)/864e5);
+const when=s=>{const d=daysFrom(s);return d<=0?'today':d===1?'tomorrow':'by '+fmt(s,{weekday:'short',day:'numeric',month:'short'})};
+function h(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const PROD=Object.fromEntries(DATA.products.map(p=>[p.code,p]));
+const short=d=>d.replace(/ (x\d+|\d+ml|\d+mcg|\d+IU x\d+)$/,'');
+const P=DATA.patients,S=DATA.suppliers,M=DATA.model;
+
+/* ---------- state ---------- */
+const ORD=DATA.orders.map(o=>({...o,ok:false,placed:false,received:false}));
+const topUser=()=>[...DATA.users].sort((a,b)=>b.est-a.est)[0];
+function ordTotals(){const ok=ORD.filter(o=>o.ok),pend=ORD.filter(o=>!o.ok);return {okN:ok.length,okVal:sum(ok,o=>o.val),pendN:pend.length,pendVal:sum(pend,o=>o.val),all:sum(ORD,o=>o.val)}}
+
+/* ---------- tabs ---------- */
+const TABS=[['overview','Start here'],['buy','What to buy'],['stock','Stock health'],['patients','Regular patients'],['suppliers','Supplier prices'],['till','Till watch'],['agents','Your helpers']];
+const nav=$('tabs');
+TABS.forEach(([id,l])=>{const b=h('button',null,l);b.dataset.id=id;b.setAttribute('role','tab');b.type='button';b.onclick=()=>{location.hash=id};nav.appendChild(b)});
+function show(){
+  const id=TABS.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):'overview';
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+id));
+  nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.id===id));
+  if(id==='buy')drawDemand();
+}
+addEventListener('hashchange',show);
+
+/* ---------- start here ---------- */
+const afterTop=P.afterOut[0];
+function brief(){
+  const t=ordTotals(),u=topUser(),urg=ORD.filter(o=>!o.ok).sort((a,b)=>a.by<b.by?-1:a.by>b.by?1:a.cover-b.cover),rise=[...ORD].sort((a,b)=>b.ch-a.ch)[0],freed=DATA.kpi.freed;
+  const L=['*Monday brief · '+fmt(DATA.asof,{day:'numeric',month:'short'})+'*',''];
+  if(t.pendN){L.push('Order list: '+t.pendN+' item'+(t.pendN>1?'s':'')+', '+cedi(t.pendVal)+'. Reply YES to approve.');
+    if(urg.length)L.push('First deadline: '+short(urg[0].d)+', '+Math.round(urg[0].cover)+' days left. Order '+when(urg[0].by)+'.');}
+  else L.push('Order list approved ('+cedi(t.okVal)+'). Your buyer has the tasks.');
+  if(rise&&rise.ch>=15)L.push('Demand: '+short(rise.d)+' up '+rise.ch+'% over the next 4 weeks.');
+  L.push('','Do not reorder: '+DATA.holds.length+' items. '+cedi(freed)+' you do not need to spend this month.');
+  if(DATA.batches.length)L.push('Expiring: '+cedi(sum(DATA.batches,b=>b.riskVal))+' may expire unsold ('+short(DATA.batches[0].d)+' is the biggest).');
+  L.push('','Patients: '+P.dueN+' due for a refill this week.'+(afterTop?' '+afterTop.n+' '+short(afterTop.d)+' patients have not come back since it ran out on '+fmt(afterTop.start)+'.':''));
+  if(u&&u.est)L.push('','Look into: till user '+u.u+' ('+u.sh+' shift). Reply WHY for the detail.');
+  return L.join('\n');
+}
+function overview(){
+  const total=sum(DATA.money,m=>m.v),mx=Math.max(...DATA.money.map(m=>m.v));
+  $('m-total').textContent=cedi(total);
+  $('m-lead').textContent='Found in '+num(DATA.lines)+' sales lines and '+num(S.invoices)+' supplier invoices from your records. Each line below opens the detail.';
+  const box=$('m-rows');box.innerHTML='';
+  [...DATA.money].sort((a,b)=>b.v-a.v).forEach(m=>{const a=h('a','mrow');a.href='#'+m.tab;
+    const l=h('div');l.append(h('b',null,m.l),h('small',null,m.period));
+    const bar=h('div','bar'),i=h('i');i.style.width=Math.max(2,m.v/mx*100)+'%';bar.appendChild(i);
+    a.append(l,bar,h('div','amt',cedi(m.v)));box.appendChild(a)});
+  $('m-extra').textContent='On top of that: '+cedi(DATA.kpi.freed)+' of this month\'s usual buying is not needed because the stock is already on your shelf, and '+cedi(DATA.kpi.deadValue)+' is tied up in lines that do not sell.';
+  const t=ordTotals();
+  $('ov-lead').textContent='Three things need your decision.';
+  $('k-ord').textContent=t.pendN?t.pendN+' item'+(t.pendN>1?'s':'')+' · '+cedi(t.pendVal):'Approved';
+  const urg=ORD.filter(o=>!o.ok).sort((a,b)=>a.by<b.by?-1:a.by>b.by?1:a.cover-b.cover)[0];
+  $('k-ord-s').textContent=t.pendN?(urg?short(urg.d)+' has about '+Math.round(urg.cover)+' days left and must be ordered '+when(urg.by)+'. ':'')+'Skip the reorder on '+DATA.holds.length+' others and keep '+cedi(DATA.kpi.freed)+' in the bank.':'All '+ORD.length+' lines approved ('+cedi(t.okVal)+'). The tasks are with your buyer in Your helpers.';
+  $('k-pat').textContent=P.dueN+' due this week';
+  $('k-pat-s').textContent=P.lapsedN+' regulars have stopped coming'+(afterTop?', including '+afterTop.n+' on '+short(afterTop.d)+' since it ran out in '+fmt(afterTop.start,{month:'long'}):'')+'.';
+  const nf=DATA.users.filter(x=>x.est>0),u=topUser();
+  $('k-till').textContent=nf.length?nf.length+' cashier'+(nf.length>1?'s':''):'None';
+  $('k-till-s').textContent=u&&u.est?'The biggest is user '+u.u+' ('+u.sh+' shift), about '+cedi(u.est)+' over 12 months. A signal to check, not proof.':'Nothing unusual found.';
+  $('brief').textContent=brief();$('brief-yes').hidden=!ORD.length||ORD.some(o=>!o.ok);
+  agents();
+}
+const QA=[
+ ['What should I order this week?',()=>{const t=ordTotals();return ORD.map(o=>o.qty+' × '+short(o.d)+' from '+o.supplier+' ('+when(o.by)+')').join('; ')+'. Total '+cedi(t.all)+'. Do not reorder '+DATA.holds.map(x=>short(x.d)).join(', ')+'.'}],
+ ['Will anything run out over Christmas?',()=>{const r=ORD.filter(o=>o.runout&&daysFrom(o.runout)<=25);return r.length?r.map(o=>short(o.d)+' runs out around '+fmt(o.runout)+' unless the order goes in '+when(o.by)).join('. ')+'. Everything else is covered past Christmas at the forecast rate.':'Nothing is forecast to run out before Christmas.'}],
+ ['Where am I losing the most money?',()=>{const m=[...DATA.money].sort((a,b)=>b.v-a.v);return m.slice(0,3).map(x=>x.l+': '+cedi(x.v)+' ('+x.period+')').join('. ')+'.'}],
+ ['Which regular patients stopped coming?',()=>P.lapsedN+' regular patients are well past their usual refill date, worth about '+cedi(P.lapsedSales)+' in sales a year. '+P.afterOut.map(a=>a.n+' of them were on '+short(a.d)+' and stopped after it ran out on '+fmt(a.start)).join('; ')+'.'],
+ ['Are suppliers raising prices?',()=>S.alerts.length?S.alerts.map(a=>a.supplier+' raised '+short(a.d)+' by '+a.upPct+'% (from '+a.was.toFixed(2)+' to '+a.now.toFixed(2)+'), about '+cedi(a.perYear)+' a year').join('. ')+'.':'No supplier has raised a price by 7% or more recently.'],
+ ['How good is the forecast?',()=>'Tested four times on 13-week periods it had not seen: '+M.acc+'% accurate week by week on average. Ordering from last month\'s average would have scored '+M.accAvg+'%, and copying last year\'s same weeks '+M.accSeasonal+'%. The big gain is against last month\'s average, which misses seasons such as harmattan and malaria.']
+];
+QA.forEach(([q,f])=>{const b=h('button','chip',q);b.type='button';b.onclick=()=>{$('ask').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));const a=$('ans');a.innerHTML='';a.append(h('small',null,q),h('span',null,f()))};$('ask').appendChild(b)});
+
+/* ---------- what to buy ---------- */
+function accuracy(){
+  $('acc-sub').textContent='We tested it four times on the past year. Each time we hid 13 weeks of sales from the model, asked it to forecast them, then compared week by week with what really sold. The score is how close it came, weighted by the cedi value of each drug, averaged over the four tests.';
+  const c=$('acc-cards');c.innerHTML='';
+  [['This system',M.acc,'Machine learning plus seasonal pattern',1],['Last year\'s same weeks',M.accSeasonal,'Copy last year, adjusted for growth',0],['Last month\'s average',M.accAvg,'How most shops reorder',0]].forEach(([l,v,s,me])=>{
+    const d=h('div','card'+(me?' me':''));d.append(h('div','l',l),h('div','v',v.toFixed(1)+'%'),h('div','s',s));c.appendChild(d)});
+  const won=M.periods.filter(q=>q.model>q.seasonal).length;
+  $('acc-foot').textContent='The four tests: '+M.periods.slice().reverse().map(q=>fmt(q.start,{month:'short',year:'numeric'})+' '+q.model+'%').join(', ')+'. It beat the best simple method in '+won+' of 4. '
+   +'How it works: a gradient-boosting model, trained on '+num(M.rows)+' drug-days of history, learns how each day differs from a drug\'s recent level (weekday, month-end paydays, Christmas, season, trend). Its forecast is averaged with last year\'s pattern. '
+   +num(M.stockoutDays)+' days when a drug was out of stock are left out, because an empty shelf says nothing about demand. It is retrained and re-tested every month.';
+}
+function orders(){
+  const el=$('ord-list');el.innerHTML='';
+  ORD.forEach(o=>{
+    const d=h('div','ord'),l=h('div'),r=h('div');r.style.textAlign='right';
+    const t=h('h3',null,o.qty.toLocaleString('en-US')+' × '+o.d);
+    const pill=h('span','pill '+(o.urgent?'p-bad':'p-warn'),o.urgent?'Order today':'Order '+when(o.by));pill.style.marginLeft='8px';t.appendChild(pill);
+    const meta=h('div','meta');meta.innerHTML='<b></b> · delivers in '+o.lead+' day'+(o.lead>1?'s':'')+' · '+o.price.toFixed(2)+' each'+(o.runout?' · shelf empty around '+fmt(o.runout):'');meta.querySelector('b').textContent=o.supplier;
+    l.append(t,meta,h('p',null,'Why: '+o.why+' The order covers 4 weeks after delivery plus a safety buffer of '+o.safety+'.'));
+    if(o.note){const n=h('p',null,o.note);n.style.color='var(--warn)';l.appendChild(n)}
+    const b=h('button','btn'+(o.ok?' done':''),o.ok?'Approved (undo)':'Approve');b.type='button';b.onclick=()=>{o.ok=!o.ok;refresh()};
+    r.append(h('div','val',cedi(o.val)),b);d.append(l,r);el.appendChild(d)});
+  const t=ordTotals(),f=h('div','ordfoot'),l=h('div');l.append(h('span',null,'Total '),h('b',null,cedi(t.all)));
+  const s=h('small',null,'  '+t.okN+' of '+ORD.length+' approved');s.style.color='var(--muted)';l.appendChild(s);
+  const all=h('button','btn',t.pendN?'Approve all':'All approved');all.type='button';all.disabled=!t.pendN;if(!t.pendN)all.classList.add('done');all.onclick=()=>{ORD.forEach(o=>o.ok=true);refresh()};
+  f.append(l,all);el.appendChild(f);
+  const hl=$('hold-list');hl.innerHTML='';
+  DATA.holds.forEach(x=>{const d=h('div','tr'),l=h('div');l.append(h('h3',null,short(x.d)),h('p',null,x.why+(x.until?'. Next order around '+fmt(x.until)+'.':'.')));
+    const r=h('div');r.append(h('div','val',cedi(x.freed)),h('small',null,'not spent this month'));d.append(l,r);hl.appendChild(d)});
+  const f2=h('p','foot','Together: '+cedi(DATA.kpi.freed)+' of a normal month\'s buying stays in the bank.');f2.style.marginTop='10px';hl.appendChild(f2);
+}
+
+/* forecast chart: 52 weeks of history + 13 weeks ahead */
+const ps=$('d-prod');
+DATA.products.filter(p=>DATA.demand[p.code]&&DATA.demand[p.code].acc!=null).forEach(p=>ps.add(new Option(p.name,p.code)));
+ps.value=([...ORD].sort((a,b)=>b.ch-a.ch)[0]||{code:'AL'}).code;
+const sw=(c,dash,w)=>'<svg width="26" height="10" aria-hidden="true"><line x1="1" x2="25" y1="5" y2="5" stroke="'+c+'" stroke-width="'+(w||2)+'" stroke-linecap="round"'+(dash?' stroke-dasharray="'+dash+'"':'')+'/></svg>';
+$('d-legend').innerHTML='<span>'+sw('var(--accent)','',2.5)+'Sold (actual)</span><span>'+sw('var(--chart2)','5 4')+'Same week last year</span><span>'+sw('var(--model)','1 4',2.5)+'Model test, made before those weeks</span><span>'+sw('var(--model)','',2.5)+'Forecast, shaded range</span><span><svg width="12" height="10" aria-hidden="true"><rect y="2" width="12" height="6" rx="2" fill="var(--bad)"/></svg>Out of stock that week</span>';
+function drawDemand(){
+  const c=ps.value,s=DATA.demand[c],p=PROD[c],NH=52,NF=13,n=NH+NF;
+  const hist=s.hist.slice(-NH),ly=s.hist.slice(s.hist.length-NH-52,s.hist.length-52).concat(s.hist.slice(s.hist.length-52,s.hist.length-52+NF)),out=s.out.slice(-NH);
+  const start=new Date(ASOF);start.setDate(start.getDate()-7*NH);
+  const wkDate=i=>{const d=new Date(start);d.setDate(d.getDate()+7*i);return d};
+  const W=720,H=290,ml=44,mr=14,mt=16,mb=34,iw=W-ml-mr,ih=H-mt-mb;
+  const ymax=Math.max(10,...hist,...ly,...s.hi,...s.bt)*1.08,step=ymax>400?100:ymax>200?50:ymax>80?20:ymax>40?10:5,top=Math.ceil(ymax/step)*step;
+  const X=i=>ml+i*iw/(n-1),Y=v=>mt+ih-v/top*ih,path=(a,o)=>a.map((v,i)=>(i?'L':'M')+X(i+o).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+  let g='';
+  for(let v=0;v<=top;v+=step)g+='<line x1="'+ml+'" x2="'+(W-mr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--line)"/><text x="'+(ml-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+v+'</text>';
+  let lastM=-1;for(let i=0;i<n;i++){const d=wkDate(i);if(d.getMonth()!==lastM&&d.getDate()<=7){lastM=d.getMonth();g+='<text x="'+X(i)+'" y="'+(H-14)+'" text-anchor="middle">'+d.toLocaleDateString('en-GB',{month:'short'})+'</text>'+(d.getMonth()===0?'<text x="'+X(i)+'" y="'+(H-2)+'" text-anchor="middle">'+d.getFullYear()+'</text>':'')}}
+  g+='<rect x="'+X(NH-13)+'" y="'+mt+'" width="'+(X(NH-1)-X(NH-13))+'" height="'+ih+'" fill="var(--model)" opacity=".05"/>';
+  g+='<text x="'+((X(NH-13)+X(NH-1))/2)+'" y="'+(mt+11)+'" text-anchor="middle">test weeks</text>';
+  g+='<line x1="'+X(NH-.5)+'" x2="'+X(NH-.5)+'" y1="'+mt+'" y2="'+(mt+ih)+'" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="'+(X(NH-.5)+6)+'" y="'+(mt+11)+'">today</text>';
+  out.forEach((o,i)=>{if(o)g+='<rect x="'+(X(i)-4)+'" y="'+(mt+ih+3)+'" width="8" height="6" rx="2" fill="var(--bad)"><title>Out of stock '+o+' day'+(o>1?'s':'')+'</title></rect>'});
+  const band=s.hi.map((v,i)=>X(NH+i).toFixed(1)+' '+Y(v).toFixed(1)).join(' L')+' L'+s.lo.map((v,i)=>[X(NH+i).toFixed(1),Y(v).toFixed(1)]).reverse().map(a=>a.join(' ')).join(' L')+'Z';
+  g+='<path d="M'+band+'" fill="var(--model)" opacity=".15"/>';
+  g+='<path d="'+path(ly,0)+'" fill="none" stroke="var(--chart2)" stroke-width="2" stroke-dasharray="5 4"/>';
+  g+='<path d="'+path(hist,0)+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
+  g+='<path d="'+path(s.bt,NH-13)+'" fill="none" stroke="var(--model)" stroke-width="2.5" stroke-dasharray="1 4" stroke-linecap="round"/>';
+  g+='<path d="'+path([hist[NH-1]].concat(s.fc),NH-1)+'" fill="none" stroke="var(--model)" stroke-width="2.5" stroke-linejoin="round"/>';
+  g+='<circle cx="'+X(NH-1)+'" cy="'+Y(hist[NH-1])+'" r="4" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>';
+  g+='<text x="'+(X(n-1))+'" y="'+(Y(s.fc[NF-1])-10)+'" text-anchor="end" style="fill:var(--model);font-weight:600">forecast</text>';
+  g+='<line id="cur" y1="'+mt+'" y2="'+(mt+ih)+'" stroke="var(--muted)" opacity="0"/><circle id="dot" r="4.5" fill="var(--fg)" stroke="var(--panel)" stroke-width="2" opacity="0"/>';
+  g+='<rect id="hit" x="'+(ml-6)+'" y="0" width="'+(iw+12)+'" height="'+H+'" fill="transparent"/>';
+  const svg=$('chart');svg.innerHTML=g;
+  const cur=svg.querySelector('#cur'),dot=svg.querySelector('#dot');
+  const move=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,i=Math.max(0,Math.min(n-1,Math.round((px-ml)/iw*(n-1))));
+    const v=i<NH?hist[i]:s.fc[i-NH];cur.setAttribute('x1',X(i));cur.setAttribute('x2',X(i));cur.setAttribute('opacity',1);dot.setAttribute('cx',X(i));dot.setAttribute('cy',Y(v));dot.setAttribute('opacity',1);
+    let t='<b>Week of '+wkDate(i).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+'</b> · ';
+    if(i<NH){t+='sold <b>'+hist[i]+'</b>';if(i>=NH-13)t+=' · model test <b>'+s.bt[i-NH+13]+'</b>';if(out[i])t+=' · out of stock '+out[i]+' day'+(out[i]>1?'s':'')}
+    else t+='forecast <b>'+s.fc[i-NH]+'</b> (likely '+s.lo[i-NH]+' to '+s.hi[i-NH]+')';
+    t+=' · last year '+ly[i];$('readout').innerHTML=t};
+  const hit=svg.querySelector('#hit');hit.addEventListener('pointermove',move);hit.addEventListener('pointerdown',move);
+  hit.addEventListener('pointerleave',()=>{cur.setAttribute('opacity',0);dot.setAttribute('opacity',0)});
+  const ch=s.last4?Math.round((s.next4/s.last4-1)*100):0,cover=s.next4?Math.round(s.sellable/(s.next4/28)):0;
+  const cards=[['Next 4 weeks',num(s.next4),(ch>=0?'+':'')+ch+'% on the last 4 weeks'],['Same 4 weeks last year',num(s.ly4),'for comparison'],['On the shelf',num(s.stock),'about '+cover+' days at the forecast rate'],['Accuracy, Sep to Dec test',Math.round(s.acc*100)+'%','last month\'s average: '+Math.round(s.accA*100)+'%']];
+  const cc=$('d-cards');cc.innerHTML='';cards.forEach(([l,v,x])=>{const d=h('div','card');d.append(h('div','l',l),h('div','v',v),h('div','s',x));cc.appendChild(d)});
+  const o=ORD.find(x=>x.code===c),hd=DATA.holds.find(x=>x.code===c);
+  $('d-note').textContent=p.name+': '+(o?'on this week\'s order list, '+o.qty+' from '+o.supplier+', order '+when(o.by)+'.':hd?'do not reorder yet. '+hd.why+'.':'no order needed this week; stock covers the next delivery cycle.')+(s.hist.slice(-52).reduce((a,b)=>a+b,0)/52<10?' This drug sells fewer than 10 a week, so single weeks swing a lot; the safety buffer matters more than the forecast here.':'');
+}
+ps.onchange=drawDemand;
+
+/* ---------- stock health ---------- */
+function stock(){
+  const L=DATA.lost,lp=sum(L,x=>x.profit),ls=sum(L,x=>x.sales);
+  $('lost-sub').textContent='Found by looking for runs of days when a drug that normally sells every day suddenly sold nothing. Lost sales are estimated from what sold in the weeks before and after. Last 12 months: '+L.length+' stockouts, about '+cedi(ls)+' in sales and '+cedi(lp)+' in profit lost.';
+  const el=$('lost-list');el.innerHTML='';
+  L.forEach(x=>{const d=h('div','tr'),l=h('div'),a=P.afterOut.find(y=>y.code===x.code&&y.start===x.start);
+    l.append(h('h3',null,x.d),h('div','route',fmt(x.start)+' to '+fmt(x.end,{day:'numeric',month:'short',year:'numeric'})+' · '+x.days+' days empty'),h('p',null,'About '+num(x.units)+' packs could not be sold, '+cedi(x.profit)+' in lost profit.'+(a?' Afterwards '+a.n+' regular patient'+(a.n>1?'s':'')+' on this drug stopped coming ('+cedi(a.sales)+' in sales a year).':'')));
+    const r=h('div');r.append(h('div','val',cedi(x.sales)),h('small',null,'sales lost'));d.append(l,r);el.appendChild(d)});
+  const ex=$('ex-list');ex.innerHTML='';
+  DATA.batches.forEach(x=>{const d=h('div','tr'),l=h('div'),hd=DATA.holds.find(y=>y.code===x.code);
+    const bar=h('div','bar');bar.style.cssText='margin:8px 0 4px;max-width:420px;background:var(--bad)';const i=h('i');i.style.width=Math.round((1-x.share)*100)+'%';bar.appendChild(i);
+    const ret=new Date(D(x.exp));ret.setDate(ret.getDate()-45);
+    l.append(h('h3',null,x.d),h('div','route','Batch '+x.no+' · '+num(x.q)+' packs · expires '+fmtY(x.exp)+' (in '+x.days+' days)'),bar,
+      h('p',null,'At the forecast rate about '+num(x.sold)+' of the '+num(x.q)+' packs sell in time. About '+num(x.risk)+' would be left over.'),
+      h('p',null,'What to do: '+(hd?'do not reorder (already on the hold list). ':'')+(ret>ASOF?'Ask the supplier about a return before '+ret.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+', or put it on the counter offer list now.':'Most suppliers no longer take returns this close to expiry, so put it on the counter offer list now and let your prescribers know you have it.')));
+    const r=h('div');r.append(h('div','val',cedi(x.riskVal)),h('small',null,'may be wasted'));d.append(l,r);ex.appendChild(d)});
+  if(DATA.safeBatches)ex.appendChild(h('p','empty',DATA.safeBatches+' other batches will sell in time and need no action.'));
+  const dl=$('dead-list');dl.innerHTML='';
+  if(!DATA.dead.length)dl.appendChild(h('p','empty','Every line on the shelf is selling.'));
+  DATA.dead.forEach(x=>{const d=h('div','tr'),l=h('div');l.append(h('h3',null,x.d),h('div','route',num(x.q)+' on the shelf · '+x.sold90+' sold in 90 days'+(x.lastSale?' · last sale '+fmtY(x.lastSale):'')),h('p',null,'Return what you can to the supplier and clear the rest with a counter offer. It will not be reordered automatically.'));
+    const r=h('div');r.append(h('div','val',cedi(x.val)),h('small',null,'cash on the shelf'));d.append(l,r);dl.appendChild(d)});
+}
+
+/* ---------- patients ---------- */
+function patients(){
+  const st=$('pat-story');st.innerHTML='';
+  if(afterTop){st.append(h('h3',null,afterTop.n+' regular '+short(afterTop.d)+' patients have not come back since it ran out on '+fmt(afterTop.start,{day:'numeric',month:'long'})),
+    h('p',null,'Their next refill fell during the '+(DATA.lost.find(x=>x.code===afterTop.code&&x.start===afterTop.start)||{days:'few'}).days+' days the shelf was empty. They are worth about '+cedi(afterTop.sales)+' in sales a year. A phone call or reminder this week may win most of them back.'))}
+  else st.hidden=true;
+  const cc=$('pat-cards');cc.innerHTML='';
+  [['Regular patients',num(P.active),'came back on time recently'],['Their monthly spend',cedi(P.monthValue),'about '+cedi(P.monthValue*12)+' a year'],['Due this week',num(P.dueN),cedi(P.dueValue)+' in refills'],['Stopped coming',num(P.lapsedN),cedi(P.lapsedSales)+' in sales a year']].forEach(([l,v,s])=>{const d=h('div','card');d.append(h('div','l',l),h('div','v',v),h('div','s',s));cc.appendChild(d)});
+  const tbl=(id,rows,cols)=>{const t=$(id);t.innerHTML='';const hd=h('thead'),tr=h('tr');cols.forEach(([l,,n])=>tr.appendChild(h('th',n?'n':null,l)));hd.appendChild(tr);const b=h('tbody');
+    rows.forEach(r=>{const x=h('tr');cols.forEach(([,f,n])=>x.appendChild(h('td',n?'n':null,f(r))));b.appendChild(x)});t.append(hd,b)};
+  tbl('due',P.due.slice(0,12),[['Patient',r=>r.id],['Medicine',r=>short(r.d)],['Last visit',r=>fmt(r.last)],['Due',r=>fmt(r.next)]]);
+  tbl('lapsed',[...P.lapsed].sort((a,b)=>(!!b.after-!!a.after)||(a.last<b.last?1:-1)).slice(0,12),[['Patient',r=>r.id],['Medicine',r=>short(r.d)],['Last visit',r=>fmt(r.last)],['Note',r=>r.after?'after '+fmt(r.after)+' stockout':'']]);
+}
+
+/* ---------- suppliers ---------- */
+function suppliers(){
+  const al=$('s-alerts');al.innerHTML='';
+  if(!S.alerts.length)al.appendChild(h('p','empty','No price rises of 7% or more in the last 40 days.'));
+  S.alerts.forEach(a=>{const d=h('div','tr'),l=h('div');l.append(h('h3',null,a.d),h('div','route',a.supplier+' · '+a.was.toFixed(2)+' to '+a.now.toFixed(2)),h('p',null,'If this price holds, it costs about '+cedi(a.perYear)+' more a year at your usual volume.'));
+    d.append(l,h('div','val','+'+a.upPct+'%'));al.appendChild(d)});
+  const mx=Math.max(...S.spend.map(x=>x.v)),sp=$('s-spend');sp.innerHTML='';
+  S.spend.forEach(x=>{const r=h('div');r.style.margin='10px 0';const top=h('div');top.style.cssText='display:flex;justify-content:space-between;gap:12px;font-size:14px';
+    top.append(h('span',null,x.n+(x.lead?' · delivers in '+x.lead+' day'+(x.lead>1?'s':''):'')),h('b',null,cedi(x.v)));const bar=h('div','bar'),i=h('i');i.style.width=Math.round(x.v/mx*100)+'%';bar.appendChild(i);r.append(top,bar);sp.appendChild(r)});
+  $('s-meta').textContent=num(S.invoices)+' invoices read from the purchase export. Delivery times are used by the order list.';
+  $('s-sum').textContent='Up to '+cedi(S.saving)+' over the last 12 months if each item had come from the cheapest supplier that delivers within 3 days. Treat it as a ceiling: minimum orders, stock availability and credit terms are not counted.';
+  const t=$('s-opps');t.innerHTML='<thead><tr><th>Item</th><th>Cheapest supplier</th><th class="n">Their price</th><th class="n">You paid</th><th class="n">Gap</th><th class="n">Up to, 12 months</th></tr></thead>';
+  const b=h('tbody');S.opps.forEach(o=>{const r=h('tr');[[o.d],[o.cheapest],[o.cheapestPrice.toFixed(2),1],[o.avgPaid.toFixed(2),1],[o.gapPct+'%',1],[cedi(o.saving),1]].forEach(([v,n])=>r.appendChild(h('td',n?'n':null,v)));b.appendChild(r)});t.appendChild(b);
+}
+
+/* ---------- till ---------- */
+function till(){
+  const cell=v=>v>=2.5?'p-bad':v>=1.8?'p-warn':'';
+  const t=$('heat');t.innerHTML='<thead><tr><th>Cashier</th><th>Shift</th><th class="n">Sales lines</th><th class="n">Cancelled sales</th><th class="n">Discounts</th><th class="n">Refunds</th><th class="n">Stock gaps</th></tr></thead>';
+  const b=h('tbody');DATA.users.forEach(u=>{const r=h('tr');r.append(h('td',null,u.u),h('td',null,u.sh),h('td','n',num(u.lines)));
+    [u.v,u.di,u.r,u.g].forEach(v=>{const c=h('td','c');c.appendChild(cell(v)?h('span','pill '+cell(v),v.toFixed(1)+'×'):h('span',null,v.toFixed(1)+'×'));r.appendChild(c)});b.appendChild(r)});t.appendChild(b);
+  const fl=$('leak-flags');fl.innerHTML='';
+  const things=[['Cancels sales','v'],['Gives discounts','di'],['Issues refunds','r'],['Has stock gaps','g']];
+  DATA.users.filter(u=>u.est>0).sort((a,b)=>b.est-a.est).forEach(u=>{const d=h('div','tr'),l=h('div'),ul=h('ul');ul.style.cssText='margin:6px 0 0;padding-left:18px;font-size:14px';
+    things.filter(([,k])=>u[k]>=1.8).forEach(([n,k])=>ul.appendChild(h('li',null,n+' about '+u[k].toFixed(1)+' times as often as the other cashiers')));
+    l.append(h('h3',null,'Till user '+u.u),h('div','route',u.sh+' shift'),ul,h('p',null,'What to check first: the manager approvals for those transactions, the till camera, and the stock counts for that shift.'));
+    const r=h('div');r.append(h('div','val',cedi(u.est)),h('small',null,'possible value, 12 months'));d.append(l,r);fl.appendChild(d)});
+  if(!fl.children.length)fl.appendChild(h('p','empty','No cashier stands out.'));
+}
+
+/* ---------- helpers ---------- */
+function agents(){
+  const t=ordTotals(),flag=DATA.users.filter(u=>u.est>0).length;
+  const list=[
+   ['Report reader','Reads the reports LAVABMS already produces and checks them for mistakes and duplicates.','Read '+num(DATA.lines)+' sales lines and '+num(S.invoices)+' supplier invoices.','Nobody, it is automatic',0],
+   ['Forecaster','Predicts sales of every drug for the next 13 weeks and re-tests itself every month.',M.acc+'% accurate on four 13-week tests it had not seen.','Nobody, it is automatic',0],
+   ['Order planner','Turns the forecast, the stock on the shelf and supplier delivery times into an order list.',t.pendN?t.pendN+' lines waiting, '+cedi(t.pendVal)+'. '+DATA.holds.length+' items on hold.':'Order list approved.','You: approve or change',t.pendN],
+   ['Stock watcher','Spots stockouts, stock that will expire, and lines that do not sell.',DATA.lost.length+' stockouts in 12 months. '+cedi(sum(DATA.batches,b=>b.riskVal))+' may expire.','Nobody, it only warns',0],
+   ['Patient tracker','Knows when each regular patient is due and notices when one stops coming.',P.dueN+' due this week, '+P.lapsedN+' stopped coming.','You: decide who to call',P.lapsedN?1:0],
+   ['Price watcher','Checks supplier invoices for price rises and cheaper sources.',S.alerts.length+' price rise'+(S.alerts.length===1?'':'s')+', about '+cedi(S.alertCost)+' a year.','You: talk to the supplier',S.alerts.length],
+   ['Till watcher','Compares each cashier with the others.',flag+' cashier'+(flag===1?'':'s')+' flagged, with the evidence.','You: decide whether to look',flag],
+   ['Monday messenger','Writes you one short summary every Monday at 7:30.','This week\'s message is on the Start here tab.','You: read and reply',0]];
+  const c=$('a-list');c.innerHTML='';
+  list.forEach(([n,job,found,who,need])=>{const d=h('div','hlp'),a=h('div');a.append(h('h3',null,n),h('span','pill '+(need?'p-warn':'p-ok'),need?'Needs you':'Done'));
+    const j=h('p');j.append(h('b',null,job),h('br'),h('span',null,'Found: '+found));d.append(a,j,h('p',null,who));c.appendChild(d)});
+  $('a-hint').textContent=t.okN?'You approved '+t.okN+' order line'+(t.okN>1?'s':'')+'. The buyer ticks each one when it is placed, and the counter ticks it when it arrives.':'Nothing yet. Approve lines on the What to buy tab and the tasks appear here.';
+  const board=$('a-board');board.innerHTML='';
+  [['Buyer: place these orders','placed',o=>'Order '+o.qty+' × '+short(o.d)+' from '+o.supplier+' ('+cedi(o.val)+'), '+when(o.by)],['Counter: check these in','received',o=>'Receive '+o.qty+' × '+short(o.d)+' from '+o.supplier+(o.placed?', due in about '+o.lead+' day'+(o.lead>1?'s':''):', once ordered')]].forEach(([title,k,txt])=>{
+    const col=h('div');col.style.cssText='border:1px solid var(--line);border-radius:10px;padding:12px';col.appendChild(h('b',null,title));
+    const ok=ORD.filter(o=>o.ok);if(!ok.length)col.appendChild(h('p','empty','No open tasks.'));
+    ok.forEach(o=>{const l=h('label');l.style.cssText='display:flex;gap:8px;margin-top:10px;font-size:13.5px;align-items:flex-start';const i=h('input');i.type='checkbox';i.checked=!!o[k];
+      if(k==='received'&&!o.placed)i.disabled=true;i.onchange=()=>{o[k]=i.checked;if(k==='placed'&&!i.checked)o.received=false;agents()};
+      const s=h('span',null,txt(o));if(i.checked){s.style.textDecoration='line-through';s.style.color='var(--muted)'}l.append(i,s);col.appendChild(l)});
+    board.appendChild(col)});
+}
+
+/* ---------- init ---------- */
+function refresh(){orders();overview()}
+$('stamp1').textContent='Brief for '+ASOF.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
+$('stamp2').textContent='One branch · '+num(DATA.lines)+' sales lines since '+fmt(DATA.first,{month:'short',year:'numeric'});
+accuracy();orders();stock();patients();suppliers();till();overview();show();
+$('reset').onclick=()=>{ORD.forEach(o=>{o.ok=false;o.placed=false;o.received=false});$('ans').innerHTML='<small>Pick a question</small>Answers come from the same numbers as the other tabs.';$('ask').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false'));refresh()};
+})();
+</script>
+<a href="walkthrough.mp4" target="_blank" rel="noopener" style="position:fixed;right:20px;bottom:20px;z-index:50;display:flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;background:#17211d;color:#fff;border:1px solid rgba(255,255,255,.25);font:600 14px/1 'Instrument Sans',system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.18)"><span style="font-size:11px">&#9654;</span> Watch the 3&frac12;-minute walkthrough</a>
